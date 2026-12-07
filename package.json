@@ -28,7 +28,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "0.109.1",
+    "@anthropic-ai/sdk": "1.17.0",
     "@fontsource/noto-serif-sc": "5.3.2",
     "@vercel/functions": "^3.12.1",
     "better-auth": "1.7.29",
