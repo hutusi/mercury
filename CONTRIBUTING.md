@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - **Bun 1.3+** — package manager, script runner, and unit-test runner.
-- **Node.js ≥ 20.9** (development uses 24/26) — the runtime for Next.js, the seed script, and Playwright, matching Vercel's Node build ([ADR 0001](docs/adr/0001-bun-package-manager-node-runtime.md)).
+- **Node.js ≥ 22.12** (development uses 24/26; CI and Vercel run 24) — the runtime for Next.js, the seed script, and Playwright, matching Vercel's Node build. `openai` 7 needs ≥ 22 at runtime and the Better Auth CLI (`auth`) needs ≥ 22.12; Next.js alone would accept 20.9 ([ADR 0001](docs/adr/0001-bun-package-manager-node-runtime.md)).
 - **Postgres 17+** — a local database for dev and E2E. The quickest path is `docker compose up -d` (see `docker-compose.yml`); a system/Homebrew Postgres or a Neon dev branch works too ([ADR 0007](docs/adr/0007-postgres-neon-for-serverless.md)).
 
 ## Setup
