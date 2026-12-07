@@ -64,9 +64,38 @@ test("admin promotion, premium grant, and revoke thread end-to-end", async ({ pa
   expect(meBeforeBody.user.role).toBe("user");
   expect(meBeforeBody.membership).toEqual({ tier: "free", expiresAt: null });
 
-  // Grant premium (no expiry) from the admin console.
+  // Activity columns: the member has a session from sign-up but hasn't
+  // studied yet. Cells: user, role, joined, studied, visit, days, …
   await page.reload();
   const memberRow = page.locator("tr", { hasText: member.email });
+  const memberCells = memberRow.locator("td");
+  await expect(memberCells.nth(3)).toHaveText("—");
+  await expect(memberCells.nth(4)).toContainText(t.admin.today);
+  await expect(memberCells.nth(5)).toHaveText("0");
+  const adminCells = page.locator("tr", { hasText: admin.email }).locator("td");
+  await expect(adminCells.nth(4)).toContainText(t.admin.today);
+
+  // One graded reading attempt over the API lands in activity_days.
+  const reading = await request.get("/api/v1/reading", { headers: member.authHeaders });
+  const { exercises } = (await reading.json()) as { exercises: { id: string }[] };
+  const detailRes = await request.get(`/api/v1/reading/${exercises[0].id}`, {
+    headers: member.authHeaders,
+  });
+  const detail = (await detailRes.json()) as { id: string; questions: { id: string }[] };
+  const attempt = await request.post(`/api/v1/exercises/reading/${detail.id}/attempts`, {
+    headers: member.authHeaders,
+    data: {
+      requestId: crypto.randomUUID(),
+      answers: Object.fromEntries(detail.questions.map((q) => [q.id, 0])),
+      durationSeconds: 60,
+    },
+  });
+  expect(attempt.status()).toBe(200);
+  await page.reload();
+  await expect(memberCells.nth(3)).toContainText(t.admin.today);
+  await expect(memberCells.nth(5)).toHaveText("1");
+
+  // Grant premium (no expiry) from the admin console.
   await memberRow.getByRole("button", { name: t.admin.grant }).click();
   await expect(memberRow.getByText(t.admin.tierPremium)).toBeVisible();
   await expect(memberRow.getByText(t.common.noExpiry)).toBeVisible();
