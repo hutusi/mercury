@@ -93,10 +93,7 @@ export default async function SettingsPage() {
             ) : null}
             {providers.length > 0 && (
               <LinkedAccounts
-                accounts={accounts.map((a) => ({
-                  providerId: a.providerId,
-                  accountId: a.accountId,
-                }))}
+                accounts={accounts.map((a) => ({ id: a.id, providerId: a.providerId }))}
                 providers={providers}
                 // Keyless: no send path and no server hook — don't gate.
                 emailVerified={!emailEnabled || user.emailVerified}

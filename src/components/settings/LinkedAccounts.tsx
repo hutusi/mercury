@@ -17,7 +17,8 @@ export function LinkedAccounts({
   providers,
   emailVerified,
 }: {
-  accounts: { providerId: string; accountId: string }[];
+  /** `id` is the Better Auth account row id — what unlinkAccount takes (1.7+). */
+  accounts: { id: string; providerId: string }[];
   providers: SocialProviderId[];
   // Soft verification (ADR 0028): linking is the one verification-gated
   // operation; the auth route handler 403s POST /api/auth/link-social for
@@ -59,11 +60,11 @@ export function LinkedAccounts({
     }
   }
 
-  async function handleUnlink(providerId: string, accountId: string) {
+  async function handleUnlink(providerId: string, id: string) {
     setError(null);
     setPending(providerId);
     try {
-      const { error } = await authClient.unlinkAccount({ providerId, accountId });
+      const { error } = await authClient.unlinkAccount({ accountId: id });
       if (error) {
         setError(
           error.code === "SESSION_NOT_FRESH"
@@ -102,7 +103,7 @@ export function LinkedAccounts({
                   size="sm"
                   disabled={pending !== null || lastMethod}
                   title={lastMethod ? t.settings.lastMethodHint : undefined}
-                  onClick={() => handleUnlink(provider, linked.accountId)}
+                  onClick={() => handleUnlink(provider, linked.id)}
                 >
                   {t.settings.unlinkAction}
                 </Button>
