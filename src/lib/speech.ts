@@ -25,7 +25,6 @@ export interface SpeechRecognitionLike {
 }
 
 interface SpeechRecognitionEventLike {
-  resultIndex: number;
   results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
 }
 
@@ -198,14 +197,20 @@ export function createWordSpeaker(options: { rate?: number } = {}): WordSpeaker 
 
 export interface Recognizer {
   start(): void;
-  /** End the take; late results still arrive, then `onEnd` fires. */
+  /** End the take; late results still arrive, then `onEnd` fires, within about two seconds. */
   stop(): void;
   /** Drop the take: no callback fires after this. */
   abort(): void;
 }
 
-/** Errors that retrying can't fix. Browsers follow each with `end`. */
+/**
+ * Errors that end the take: a retry can't fix them or, for `aborted`, isn't
+ * ours to make. The browser cancelled the recording, perhaps because the
+ * learner told it to, so the microphone must not come back on by itself.
+ * Browsers follow each with `end`.
+ */
 const FATAL_RECOGNITION_ERRORS = new Set([
+  "aborted",
   "not-allowed",
   "service-not-allowed",
   "audio-capture",
@@ -216,6 +221,8 @@ const MISFIRE_MS = 1000;
 /** Consecutive misfires before the take is given up. */
 const MAX_MISFIRES = 3;
 const MISFIRE_RETRY_MS = 500;
+/** How long stop() waits for the browser's last words. */
+const STOP_TIMEOUT_MS = 2000;
 
 /**
  * Continuous English speech recognition with interim results.
@@ -224,8 +231,8 @@ const MISFIRE_RETRY_MS = 500;
  * `continuous` is only a request: browsers end a session by themselves after
  * a pause, a time limit, or a phrase (Android). A learner thinking mid-answer
  * is not done, so the recognizer starts the next session and keeps one
- * transcript, until stop(). It gives up — `onError`, then `onEnd` — on an
- * error a retry can't fix, or when sessions keep failing with nothing heard.
+ * transcript, until stop(). It gives up — `onError`, then `onEnd` — on a
+ * fatal error (above), or when sessions keep failing with nothing heard.
  * `onError("no-speech")` fires only when a whole take stayed silent.
  */
 export function createRecognizer(
@@ -244,6 +251,8 @@ export function createRecognizer(
   recognition.interimResults = true;
 
   let state: "idle" | "listening" | "stopping" | "over" = "idle";
+  // What earlier sessions heard, then the same plus the current one's results.
+  let takeText = "";
   let finalText = "";
   let interimText = "";
   // Per session: the error that preceded `end`, and whether it heard anything.
@@ -252,11 +261,13 @@ export function createRecognizer(
   let sessionStartedAt = 0;
   let misfires = 0;
   let restartTimer: ReturnType<typeof setTimeout> | undefined;
+  let stopTimer: ReturnType<typeof setTimeout> | undefined;
 
   function finish(error: string | null) {
     if (state === "over") return;
     state = "over";
     clearTimeout(restartTimer);
+    clearTimeout(stopTimer);
     if (error) callbacks.onError?.(error);
     callbacks.onEnd?.();
   }
@@ -287,6 +298,7 @@ export function createRecognizer(
       interimText = "";
       callbacks.onTranscript(finalText, "");
     }
+    takeText = finalText;
     if (state === "stopping") return finishStopped();
     if (sessionError && FATAL_RECOGNITION_ERRORS.has(sessionError)) return finish(sessionError);
 
@@ -300,15 +312,19 @@ export function createRecognizer(
 
   recognition.onresult = (event) => {
     if (state === "over") return;
+    // `results` holds the whole session; resultIndex marks only what changed,
+    // and an unchanged result before it can still be interim. So rebuild.
+    let final = takeText;
     let interim = "";
-    for (let i = event.resultIndex; i < event.results.length; i++) {
+    for (let i = 0; i < event.results.length; i++) {
       const result = event.results[i];
       if (result.isFinal) {
-        finalText = `${finalText} ${result[0].transcript.trim()}`.trim();
+        final = `${final} ${result[0].transcript.trim()}`.trim();
       } else {
         interim += result[0].transcript;
       }
     }
+    finalText = final;
     interimText = interim.trim();
     sessionHeard = true;
     callbacks.onTranscript(finalText, interimText);
@@ -333,11 +349,16 @@ export function createRecognizer(
         finishStopped();
       } else {
         recognition.stop();
+        stopTimer = setTimeout(() => {
+          sessionEnded();
+          recognition.abort();
+        }, STOP_TIMEOUT_MS);
       }
     },
     abort() {
       state = "over";
       clearTimeout(restartTimer);
+      clearTimeout(stopTimer);
       recognition.abort();
     },
   };

@@ -104,9 +104,18 @@ describe("createRecognizer", () => {
     stop() {
       this.stops++;
     }
-    abort() {}
+    aborts = 0;
+    abort() {
+      this.aborts++;
+    }
+    /** The session's whole result list, as every browser event carries it. */
+    hear(...results: [transcript: string, isFinal: boolean][]) {
+      this.onresult?.({
+        results: results.map(([transcript, isFinal]) => ({ isFinal, 0: { transcript } })),
+      });
+    }
     say(transcript: string, isFinal = true) {
-      this.onresult?.({ resultIndex: 0, results: [{ isFinal, 0: { transcript } }] });
+      this.hear([transcript, isFinal]);
     }
     fail(error: string) {
       this.onerror?.({ error });
@@ -173,8 +182,48 @@ describe("createRecognizer", () => {
     expect(log.text).toBe("half a thought and the rest");
   });
 
+  it("keeps the earlier words when only the later ones change", () => {
+    const { recognizer, browser, log } = record();
+    browser.hear(["I would like to", false]);
+    browser.hear(["I would like to", false], [" change the date", false]);
+    expect(log.interim).toBe("I would like to change the date");
+
+    // The first settles after the second: order holds, nothing is counted twice.
+    browser.hear(["I would like to", false], [" change the date", true]);
+    browser.hear(["I would like to", true], [" change the date", true]);
+    expect(log).toMatchObject({ text: "I would like to change the date", interim: "" });
+
+    browser.end();
+    browser.hear(["please", false]);
+    recognizer.stop();
+    browser.end();
+    expect(log.text).toBe("I would like to change the date please");
+  });
+
+  it("never turns the microphone back on after the browser cancels", () => {
+    const { browser, log } = record();
+    browser.say("My first point");
+    jest.advanceTimersByTime(5_000);
+    browser.fail("aborted");
+    jest.advanceTimersByTime(10_000);
+    expect(browser.starts).toBe(1);
+    expect(log).toMatchObject({ text: "My first point", errors: ["aborted"], ends: 1 });
+  });
+
+  it("waits for the last words after stop, but not forever", () => {
+    const { recognizer, browser, log } = record();
+    browser.say("almost done", false);
+    recognizer.stop();
+    expect(log).toMatchObject({ text: "", ends: 0 });
+    jest.advanceTimersByTime(2_000);
+    expect(log).toMatchObject({ text: "almost done", errors: [], ends: 1 });
+    expect(browser.aborts).toBe(1);
+    browser.end();
+    expect(log.ends).toBe(1);
+  });
+
   it("gives up at once on errors a retry can't fix", () => {
-    for (const error of ["not-allowed", "service-not-allowed", "audio-capture"]) {
+    for (const error of ["not-allowed", "service-not-allowed", "audio-capture", "aborted"]) {
       const { browser, log } = record();
       browser.fail(error);
       jest.advanceTimersByTime(10_000);
