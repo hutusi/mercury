@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth/client";
+import { authErrorText } from "@/lib/auth/error-text";
 import { useLocale, useT } from "@/lib/i18n/LocaleProvider";
 import { localePath } from "@/lib/i18n/routing";
 
@@ -39,11 +40,7 @@ export default function RegisterPage() {
         callbackURL: localePath(locale, "/verify-email"),
       });
       if (error) {
-        setError(
-          error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"
-            ? t.auth.emailTaken
-            : (error.message ?? t.auth.genericError),
-        );
+        setError(authErrorText(error, t));
         return;
       }
       navigated = true;
@@ -74,6 +71,7 @@ export default function RegisterPage() {
           <Input
             id="name"
             type="text"
+            autoComplete="name"
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -84,6 +82,7 @@ export default function RegisterPage() {
           <Input
             id="email"
             type="email"
+            autoComplete="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -95,6 +94,7 @@ export default function RegisterPage() {
           </Label>
           <PasswordInput
             id="password"
+            autoComplete="new-password"
             required
             minLength={8}
             value={password}

@@ -6,6 +6,7 @@ import { GitHubMark, GoogleMark } from "@/components/auth/SocialButtons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth/client";
+import { authErrorText } from "@/lib/auth/error-text";
 import type { SocialProviderId } from "@/lib/auth/social-providers";
 import { useLocale, useT } from "@/lib/i18n/LocaleProvider";
 import { localePath } from "@/lib/i18n/routing";
@@ -52,7 +53,7 @@ export function LinkedAccounts({
       // On success the browser navigates to the provider — pending stays set.
       if (error) {
         setPending(null);
-        setError(error.message ?? t.settings.linkError);
+        setError(authErrorText(error, t, t.settings.linkError));
       }
     } catch {
       setPending(null);
@@ -66,11 +67,7 @@ export function LinkedAccounts({
     try {
       const { error } = await authClient.unlinkAccount({ accountId: id });
       if (error) {
-        setError(
-          error.code === "SESSION_NOT_FRESH"
-            ? t.settings.sessionNotFresh
-            : (error.message ?? t.settings.linkError),
-        );
+        setError(authErrorText(error, t, t.settings.linkError));
         return;
       }
       startTransition(() => router.refresh());

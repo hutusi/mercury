@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { authClient } from "@/lib/auth/client";
+import { authErrorText } from "@/lib/auth/error-text";
 import { useLocale, useT } from "@/lib/i18n/LocaleProvider";
 import { localePath } from "@/lib/i18n/routing";
 
@@ -35,8 +36,7 @@ export function VerifyEmailBanner({ email }: { email: string }) {
           setResent(true);
           return;
         }
-        // Covers the 3/60s rate limit too (429 resolves as {error}).
-        setError(t.auth.genericError);
+        setError(authErrorText(error, t));
         return;
       }
       setResent(true);

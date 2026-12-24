@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth/client";
+import { authErrorText } from "@/lib/auth/error-text";
 import { useLocale, useT } from "@/lib/i18n/LocaleProvider";
 import { LocalizedLink as Link } from "@/lib/i18n/LocalizedLink";
 import { localePath } from "@/lib/i18n/routing";
@@ -35,10 +36,8 @@ export function ResetPasswordForm() {
       if (error) {
         if (error.code === "INVALID_TOKEN") {
           setInvalid(true);
-        } else if (error.code === "PASSWORD_TOO_SHORT") {
-          setError(t.auth.passwordHint);
         } else {
-          setError(error.message ?? t.auth.genericError);
+          setError(authErrorText(error, t));
         }
         return;
       }
@@ -78,6 +77,7 @@ export function ResetPasswordForm() {
             <Label htmlFor="password">{t.auth.newPassword}</Label>
             <PasswordInput
               id="password"
+              autoComplete="new-password"
               required
               minLength={8}
               value={password}

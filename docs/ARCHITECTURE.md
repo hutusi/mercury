@@ -88,6 +88,8 @@ Read models aggregate in Postgres rather than loading unbounded history into the
 
 Sign-in, sign-up and the email endpoints are rate limited by better-auth (3 attempts per 10 seconds per IP for passwords, 3 per minute for emails). The counters live in the `rate_limit` table rather than the default in-process map, so every server instance shares one count; better-auth prunes expired rows itself. Server-side `auth.api.getSession()` calls are not counted and write nothing.
 
+better-auth's error messages are English only, so forms never show them: `authErrorText()` (`src/lib/auth/error-text.ts`) maps the error code, or a 429, to dictionary text and gives anything unknown a generic line.
+
 Plugin order matters: `bearer()` comes before `nextCookies()`, and `nextCookies()` must stay **last** so server actions can set cookies.
 
 Social sign-in ([ADR 0026](adr/0026-social-signin-google-github.md)): Google/GitHub OAuth registers only when a provider's `*_CLIENT_ID`/`*_CLIENT_SECRET` env vars are both set (`src/lib/auth/social-providers.ts` feeds both the server config and the login/register buttons — keyless environments show no trace of the feature).

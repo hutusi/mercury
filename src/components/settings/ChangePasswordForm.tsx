@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth/client";
+import { authErrorText } from "@/lib/auth/error-text";
 import { useT } from "@/lib/i18n/LocaleProvider";
 
 export function ChangePasswordForm() {
@@ -33,10 +34,7 @@ export function ChangePasswordForm() {
         revokeOtherSessions: revoke,
       });
       if (error) {
-        if (error.code === "INVALID_PASSWORD") setError(t.settings.wrongPassword);
-        else if (error.code === "SESSION_NOT_FRESH") setError(t.settings.sessionNotFresh);
-        else if (error.code === "PASSWORD_TOO_SHORT") setError(t.auth.passwordHint);
-        else setError(error.message ?? t.auth.genericError);
+        setError(authErrorText(error, t));
         return;
       }
       setCurrentPassword("");
@@ -57,6 +55,7 @@ export function ChangePasswordForm() {
         <Label htmlFor="current-password">{t.settings.currentPassword}</Label>
         <PasswordInput
           id="current-password"
+          autoComplete="current-password"
           required
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
@@ -68,6 +67,7 @@ export function ChangePasswordForm() {
         </Label>
         <PasswordInput
           id="new-password"
+          autoComplete="new-password"
           required
           minLength={8}
           value={newPassword}

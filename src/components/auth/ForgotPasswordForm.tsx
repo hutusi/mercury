@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth/client";
+import { authErrorText } from "@/lib/auth/error-text";
 import { useLocale, useT } from "@/lib/i18n/LocaleProvider";
 import { LocalizedLink as Link } from "@/lib/i18n/LocalizedLink";
 import { localePath } from "@/lib/i18n/routing";
@@ -30,7 +31,7 @@ export function ForgotPasswordForm() {
       if (error) {
         // Only transport-level failures land here — the endpoint itself never
         // reveals whether the email exists.
-        setError(error.message ?? t.auth.genericError);
+        setError(authErrorText(error, t));
         return;
       }
       setSent(true);
@@ -62,6 +63,7 @@ export function ForgotPasswordForm() {
             <Input
               id="email"
               type="email"
+              autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
