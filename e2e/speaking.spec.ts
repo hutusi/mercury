@@ -221,3 +221,65 @@ test("speaking: a silent take's late error doesn't follow into the next one", as
   await expect(page.getByText(t.speaking.recording)).toBeVisible();
   await expect(page.getByText(t.speaking.noSpeech)).toHaveCount(0);
 });
+
+test("speaking: submitting waits for the last words", async ({ page }) => {
+  await page.addInitScript(() => {
+    class SlowRecognition {
+      onresult: ((e: unknown) => void) | null = null;
+      onerror: ((e: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {
+        setTimeout(() => {
+          this.onresult?.({
+            resultIndex: 0,
+            results: [
+              { isFinal: true, 0: { transcript: "My answer is" } },
+              { isFinal: false, 0: { transcript: " to change the date" } },
+            ],
+          });
+        }, 100);
+      }
+      stop() {
+        // Held back until the test has looked at the review screen.
+        document.addEventListener("finish-recognition", () => this.onend?.(), { once: true });
+      }
+      abort() {}
+    }
+    (window as unknown as Record<string, unknown>).SpeechRecognition = SlowRecognition;
+  });
+
+  await startTake(page);
+  const whole = page.getByText("My answer is to change the date");
+  await expect(whole).toBeVisible();
+  await page.getByRole("button", { name: t.speaking.stop }).click();
+
+  // Nothing vanishes from the transcript, and it can't be sent half done.
+  const submit = page.getByRole("button", { name: t.speaking.submitForFeedback });
+  await expect(whole).toBeVisible();
+  await expect(submit).toBeDisabled();
+  await page.evaluate(() => document.dispatchEvent(new Event("finish-recognition")));
+  await expect(submit).toBeEnabled();
+  await expect(whole).toBeVisible();
+});
+
+test("speaking: a microphone refused at once ends the take", async ({ page }) => {
+  await page.addInitScript(() => {
+    class DeniedRecognition {
+      onresult: ((e: unknown) => void) | null = null;
+      onerror: ((e: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {
+        this.onerror?.({ error: "not-allowed" });
+        this.onend?.();
+      }
+      stop() {}
+      abort() {}
+    }
+    (window as unknown as Record<string, unknown>).SpeechRecognition = DeniedRecognition;
+  });
+
+  await startTake(page);
+  await expect(page.getByText(t.speaking.micDenied)).toBeVisible();
+  await expect(page.getByText(t.speaking.recording)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: t.speaking.startPrep })).toBeVisible();
+});

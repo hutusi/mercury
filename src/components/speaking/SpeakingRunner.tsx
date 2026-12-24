@@ -67,6 +67,8 @@ export function SpeakingRunner({
   const [micError, setMicError] = useState<string | null>(null);
   // Speech recognition can't work here right now: offer the self-check too.
   const [recognitionDown, setRecognitionDown] = useState(false);
+  // Stopped, but the last words may still be on their way.
+  const [finalizing, setFinalizing] = useState(false);
   const [result, setResult] = useState<SpeakingResult | null>(null);
   const [spokenSeconds, setSpokenSeconds] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -82,12 +84,14 @@ export function SpeakingRunner({
   const submissionRequestRef = useRef<LogicalRequestId | null>(null);
   const retryRequestRef = useRef<LogicalRequestId | null>(null);
 
-  // Latest-ref pattern: recognition callbacks and the draft restore read the
-  // current phase.
+  // Recognition callbacks, the countdown and the draft restore need the phase
+  // as it is now. goTo sets it with the state, not in an effect after it:
+  // recognition can fail before that effect would run.
   const phaseRef = useRef<Phase>("idle");
-  useEffect(() => {
-    phaseRef.current = phase;
-  }, [phase]);
+  function goTo(next: Phase) {
+    phaseRef.current = next;
+    setPhase(next);
+  }
 
   // An unsubmitted transcript survives a reload (the recording itself can't):
   // the learner lands back on the review step with their answer intact.
@@ -107,7 +111,7 @@ export function SpeakingRunner({
       if (isEmptyDraft(saved) || phaseRef.current !== "idle") return;
       setFinalText(saved.transcript);
       setSpokenSeconds(saved.spokenSeconds);
-      setPhase("review");
+      goTo("review");
     },
   });
   // Leaving mid-recording loses the take; ask first. A finished take's
@@ -143,13 +147,14 @@ export function SpeakingRunner({
     recognizerRef.current?.abort();
     setMicError(null);
     setRecognitionDown(false);
+    setFinalizing(false);
     if (prepSeconds <= 0) {
       beginRecording();
       return;
     }
     deadlineRef.current = Date.now() + prepSeconds * 1000;
     setSecondsLeft(prepSeconds);
-    setPhase("prep");
+    goTo("prep");
   }
 
   function beginRecording() {
@@ -169,6 +174,8 @@ export function SpeakingRunner({
           setMicError(t.speaking.noSpeech);
         } else if (error === "not-allowed" || error === "service-not-allowed") {
           setMicError(t.speaking.micDenied);
+        } else if (error === "aborted") {
+          setMicError(t.speaking.interrupted);
         } else {
           setMicError(
             error === "audio-capture" ? t.speaking.micMissing : t.speaking.recognitionFailed,
@@ -178,6 +185,7 @@ export function SpeakingRunner({
       },
       // Fires after stopRecording too, where the take is already closed.
       onEnd: () => {
+        setFinalizing(false);
         // Ended without us: review what was said, or start over if nothing was.
         if (phaseRef.current === "recording") closeTake(heardRef.current ? "review" : "idle");
       },
@@ -187,19 +195,20 @@ export function SpeakingRunner({
     recordStartRef.current = Date.now();
     deadlineRef.current = Date.now() + speakSeconds * 1000;
     setSecondsLeft(speakSeconds);
-    setPhase("recording");
+    goTo("recording");
     recognizer.start();
   }
 
   /** The one way out of recording: every take records how long it really ran. */
   function closeTake(next: "review" | "idle") {
     setSpokenSeconds(Math.max(1, Math.round((Date.now() - recordStartRef.current) / 1000)));
-    setPhase(next);
+    goTo(next);
   }
 
   function stopRecording() {
     // Straight to review even if nothing was heard yet: the last words often
-    // arrive just after stop().
+    // arrive just after stop(). Submitting waits for them (onEnd).
+    setFinalizing(true);
     closeTake("review");
     recognizerRef.current?.stop();
   }
@@ -231,7 +240,7 @@ export function SpeakingRunner({
         submissionRequestRef.current = null;
         draft.clear();
         setResult(r);
-        setPhase("done");
+        goTo("done");
         window.scrollTo({ top: 0 });
         // Focus follows the view swap: the recorder it replaces is gone.
         requestAnimationFrame(() => doneRef.current?.focus());
@@ -408,7 +417,7 @@ export function SpeakingRunner({
 
       {phase === "review" ? (
         <div className="flex flex-col gap-4">
-          <TranscriptCard text={finalText} seconds={spokenSeconds} />
+          <TranscriptCard text={`${finalText} ${interimText}`.trim()} seconds={spokenSeconds} />
           <div className="flex gap-2.5">
             <Button onClick={beginPrep} disabled={pending} variant="outline" className="flex-1">
               <RotateCcw aria-hidden />
@@ -416,7 +425,7 @@ export function SpeakingRunner({
             </Button>
             <Button
               onClick={submit}
-              disabled={pending || finalText.trim().length < 10}
+              disabled={pending || finalizing || finalText.trim().length < 10}
               className="flex-1"
             >
               {pending ? t.speaking.submitting : t.speaking.submitForFeedback}

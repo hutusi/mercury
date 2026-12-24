@@ -602,6 +602,7 @@ const zh = {
     submitting: "AI 点评中，约需 10-30 秒…",
     unsupported: "当前浏览器不支持语音识别，请使用 Chrome 或 Edge 浏览器",
     micDenied: "麦克风权限被拒绝，请在浏览器设置中允许使用麦克风",
+    interrupted: "录音中断了，可以重新录制",
     micMissing:
       "没有检测到可用的麦克风，请检查设备连接后重试；也可以先对照下方参考回答与清单自评。",
     recognitionFailed:
@@ -1381,6 +1382,7 @@ const en: Dictionary = {
     submitting: "AI is reviewing, this takes 10–30 seconds…",
     unsupported: "Speech recognition is not supported in this browser. Please use Chrome or Edge.",
     micDenied: "Microphone access denied. Please allow it in browser settings.",
+    interrupted: "The recording was interrupted. You can record again.",
     micMissing:
       "No microphone found. Check that one is connected and try again, or self-assess against the model answer and checklist below.",
     recognitionFailed:
