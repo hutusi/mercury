@@ -125,6 +125,10 @@ The mock-exam mode assumes a hostile client (see [ADR 0005](adr/0005-server-issu
 - Attempts are `in_progress`, `completed`, or explicitly `abandoned`. Abandonment is owner-scoped and idempotent, permits a fresh start, and never exposes answers or review keys.
 - Grading and score estimation (`gradeExam` in `src/lib/exam-utils.ts`) run server-side against the attempt's unsanitized snapshot.
 
+## Security headers
+
+`next.config.ts` sends `nosniff`, a `Referrer-Policy`, a `Permissions-Policy` that keeps the microphone for speaking practice, and a small `Content-Security-Policy` (`frame-ancestors`, `base-uri`, `object-src`) with every response; `e2e/security-headers.spec.ts` checks them. There is no script policy on purpose: it would need per-request nonces, which would make the statically prerendered landing page dynamic.
+
 ## AI feedback and degradation
 
 AI grading is called **only server-side, from the writing/speaking services**, through the stable facade `src/lib/ai/client.ts`. Two provider transports live behind it (see [ADR 0011](adr/0011-multi-provider-ai.md)), selected by pure env resolution in `src/lib/ai/provider.ts` — `MERCURY_AI_PROVIDER=anthropic|bailian` explicit, else auto-detect by configured key (`ANTHROPIC_API_KEY` before `DASHSCOPE_API_KEY`):
