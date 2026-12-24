@@ -156,3 +156,68 @@ test("speaking: an unreachable speech service says so and offers the self-check"
   // Not a dead end: the recorder is ready for another try.
   await expect(page.getByRole("button", { name: t.speaking.startPrep })).toBeVisible();
 });
+
+test("speaking: recognition failing mid-take keeps the words and offers the self-check", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    let sessions = 0;
+    class DroppingRecognition {
+      onresult: ((e: unknown) => void) | null = null;
+      onerror: ((e: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {
+        const first = sessions++ === 0;
+        setTimeout(() => {
+          if (first) {
+            this.onresult?.({
+              resultIndex: 0,
+              results: [{ isFinal: true, 0: { transcript: "Hi" } }],
+            });
+          }
+          this.onerror?.({ error: "network" });
+          this.onend?.();
+        }, 50);
+      }
+      stop() {}
+      abort() {}
+    }
+    (window as unknown as Record<string, unknown>).SpeechRecognition = DroppingRecognition;
+  });
+
+  await startTake(page);
+  await expect(page.getByText(t.speaking.recognitionFailed)).toBeVisible();
+  await expect(page.getByText("Hi", { exact: true })).toBeVisible();
+  // Two letters can't be graded, so the self-check is the way on.
+  await expect(page.getByRole("button", { name: t.speaking.submitForFeedback })).toBeDisabled();
+  await expect(page.getByRole("heading", { name: t.speaking.checklist })).toBeVisible();
+});
+
+test("speaking: a silent take's late error doesn't follow into the next one", async ({ page }) => {
+  await page.addInitScript(() => {
+    class SilentRecognition {
+      onresult: ((e: unknown) => void) | null = null;
+      onerror: ((e: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {}
+      stop() {
+        setTimeout(() => {
+          this.onend?.();
+          document.documentElement.dataset.lateEnd = "1";
+        }, 1000);
+      }
+      abort() {}
+    }
+    (window as unknown as Record<string, unknown>).SpeechRecognition = SilentRecognition;
+  });
+
+  await startTake(page);
+  await page.getByRole("button", { name: t.speaking.stop }).click();
+  await page.getByRole("button", { name: t.speaking.again }).click();
+  // The first take ends only now, while the second is in preparation.
+  await expect(page.getByRole("button", { name: t.speaking.skipPrep })).toBeVisible();
+  await expect(page.locator("html[data-late-end]")).toBeAttached();
+  await page.getByRole("button", { name: t.speaking.skipPrep }).click();
+  await expect(page.getByText(t.speaking.recording)).toBeVisible();
+  await expect(page.getByText(t.speaking.noSpeech)).toHaveCount(0);
+});

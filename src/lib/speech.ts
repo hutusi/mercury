@@ -280,6 +280,7 @@ export function createRecognizer(
   }
 
   function sessionEnded() {
+    if (state === "over") return;
     // Words the browser never finalized would vanish with the session.
     if (interimText) {
       finalText = `${finalText} ${interimText}`.trim();
@@ -287,7 +288,6 @@ export function createRecognizer(
       callbacks.onTranscript(finalText, "");
     }
     if (state === "stopping") return finishStopped();
-    if (state !== "listening") return;
     if (sessionError && FATAL_RECOGNITION_ERRORS.has(sessionError)) return finish(sessionError);
 
     const misfired =

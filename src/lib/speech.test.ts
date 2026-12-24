@@ -235,11 +235,13 @@ describe("createRecognizer", () => {
 
   it("goes quiet after abort", () => {
     const { recognizer, browser, log } = record();
+    browser.say("half a phr", false);
     recognizer.abort();
     browser.say("too late");
     browser.end();
     jest.advanceTimersByTime(10_000);
-    expect(log).toEqual({ text: "", interim: "", errors: [], ends: 0 });
+    // The unfinished phrase isn't promoted either: it would land in the next take.
+    expect(log).toEqual({ text: "", interim: "half a phr", errors: [], ends: 0 });
     expect(browser.starts).toBe(1);
   });
 });

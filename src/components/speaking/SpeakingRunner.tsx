@@ -138,6 +138,9 @@ export function SpeakingRunner({
   }, [phase]);
 
   function beginPrep() {
+    // The previous take may still be winding down: its late words or error
+    // must not reach this one.
+    recognizerRef.current?.abort();
     setMicError(null);
     setRecognitionDown(false);
     if (prepSeconds <= 0) {
@@ -155,8 +158,6 @@ export function SpeakingRunner({
     setFinalText("");
     setInterimText("");
     heardRef.current = false;
-    // A previous take may still be delivering late results.
-    recognizerRef.current?.abort();
     const recognizer = createRecognizer({
       onTranscript: (final, interim) => {
         heardRef.current = true;
@@ -377,18 +378,6 @@ export function SpeakingRunner({
         </div>
       ) : null}
 
-      {phase === "idle" && recognitionDown ? (
-        <div className="mt-4 flex flex-col gap-8">
-          <SelfCheck
-            idPrefix="speak"
-            checklist={checklist}
-            checklistLabel={t.speaking.checklist}
-            modelAnswer={modelAnswer}
-            modelAnswerLabel={t.speaking.modelAnswer}
-          />
-        </div>
-      ) : null}
-
       {phase === "prep" ? (
         <div className="flex flex-col items-center rounded-xl bg-muted px-6 py-9 text-center">
           <p className="text-[0.8125rem] font-semibold text-soft-2">{t.speaking.prep}</p>
@@ -448,6 +437,20 @@ export function SpeakingRunner({
               {submitError}
             </Callout>
           ) : null}
+        </div>
+      ) : null}
+
+      {/* The error message points here, so it shows wherever the message does:
+          a take can fail after a word or two and land in review. */}
+      {recognitionDown && (phase === "idle" || phase === "review") ? (
+        <div className="mt-4 flex flex-col gap-8">
+          <SelfCheck
+            idPrefix="speak"
+            checklist={checklist}
+            checklistLabel={t.speaking.checklist}
+            modelAnswer={modelAnswer}
+            modelAnswerLabel={t.speaking.modelAnswer}
+          />
         </div>
       ) : null}
     </div>
