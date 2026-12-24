@@ -17,7 +17,12 @@ export type SendBookChatMessageResult =
   | {
       ok: false;
       error:
-        "ai_unavailable" | "premium_required" | "limit_reached" | "in_progress" | "invalid_input";
+        | "ai_unavailable"
+        | "ai_failed"
+        | "premium_required"
+        | "limit_reached"
+        | "in_progress"
+        | "invalid_input";
     };
 
 /**
@@ -34,7 +39,10 @@ export async function sendBookChatMessage(input: unknown): Promise<SendBookChatM
     const reply = await sendBookChatMessageForUser(user.id, input);
     return { ok: true, ...reply };
   } catch (error) {
-    if (error instanceof AiUnavailableError) return { ok: false, error: "ai_unavailable" };
+    if (error instanceof AiUnavailableError) {
+      // Only a missing key is a dead end; a provider hiccup is worth a retry.
+      return { ok: false, error: error.reason === "unconfigured" ? "ai_unavailable" : "ai_failed" };
+    }
     // Reachable only when entitlement lapses mid-session (the tier gate hides
     // the entry points); the panel maps it to its generic failed state.
     if (error instanceof PremiumRequiredError) return { ok: false, error: "premium_required" };

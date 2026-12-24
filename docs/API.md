@@ -149,7 +149,7 @@ One rolling thread per (user, book) — the premium in-reader coach
   `409 chapter_locked`; single-flight per (user, book) (`409 book_chat_in_progress`); the cap is
   per user **per book** per learner-local day (`429 book_chat_limit_reached`,
   `MERCURY_BOOK_CHAT_DAILY_LIMIT`, default 50 — read `dailyLimit`/`remainingToday` from GET).
-  `503 ai_unavailable` keyless. The tutor's context is spoiler-safe server-side: prior chapters
+  `503 ai_unavailable` as for the main tutor. The tutor's context is spoiler-safe server-side: prior chapters
   as summaries, the current chapter's prose, never later chapters or any answer keys.
 
 ## Vocabulary SRS
@@ -197,8 +197,9 @@ quiz_session_expired`.
   flight per user (`409 chat_in_progress`); the learner-local cap is exact under concurrency (`429
 chat_limit_reached`). The cap is membership-tier-dependent ([ADR 0025](adr/0025-membership-roles-and-tiers.md)):
   `MERCURY_CHAT_DAILY_LIMIT` (default 30) for free, `MERCURY_CHAT_DAILY_LIMIT_PREMIUM` (default 100) for premium — always read `dailyLimit`/`remainingToday` from GET, never assume a constant.
-  `503 ai_unavailable` when no provider is configured — check `enabled` from GET before showing a
-  composer.
+  `503 ai_unavailable` when no provider is configured **or a configured one failed this time**:
+  check `enabled` from GET before showing a composer, and when it is `true` treat the 503 as
+  retryable (keep the message, let the learner send again).
 
 ## Exam timing model
 

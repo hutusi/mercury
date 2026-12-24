@@ -295,6 +295,10 @@ describe("mapSendErrorToPanelState", () => {
     expect(mapSendErrorToPanelState("in_progress")).toBe("in_progress");
   });
 
+  test("a failed provider call stays retryable instead of locking the composer", () => {
+    expect(mapSendErrorToPanelState("ai_failed")).toBe("failed");
+  });
+
   test("everything else degrades to failed — including premium_required and future arms", () => {
     expect(mapSendErrorToPanelState("invalid_input")).toBe("failed");
     expect(mapSendErrorToPanelState("premium_required")).toBe("failed");

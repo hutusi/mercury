@@ -171,9 +171,11 @@ export function clampQuote(raw: string, max = MAX_QUOTE_CHARS): string | null {
 }
 
 /**
- * Map the send action's error union onto the panel's state machine. Unknown
- * arms (including premium_required, unreachable while the entry points are
- * tier-gated server-side) degrade to the generic failed state.
+ * Map the send action's error union onto the panel's state machine.
+ * "unavailable" locks the composer, so only a missing key may produce it; a
+ * failed provider call (ai_failed) stays retryable. That arm and unknown ones
+ * (including premium_required, unreachable while the entry points are
+ * tier-gated server-side) land on the generic failed state.
  */
 export function mapSendErrorToPanelState(
   error: string,
