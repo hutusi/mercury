@@ -8,6 +8,7 @@ import { isEmailEnabled } from "../email/enabled";
 import { sendEmail } from "../email/send";
 import { resetPasswordEmail, verificationEmail } from "../email/templates";
 import { siteBaseUrl } from "../site-url";
+import { rateLimitOptions } from "./rate-limit";
 import { enabledSocialProviders } from "./social-providers";
 
 // The origin must match the request or better-auth rejects it. siteBaseUrl()
@@ -116,12 +117,8 @@ export const auth = betterAuth({
         },
       }
     : {}),
-  // The default store is a Map in the server process. Vercel runs several
-  // instances and replaces them often, so each one counted sign-in attempts
-  // on its own; a table gives them one count. Only HTTP calls to /api/auth
-  // are counted, never our server-side auth.api.getSession lookups.
   rateLimit: {
-    storage: "database" as const,
+    ...rateLimitOptions,
     // E2E tests register users rapid-fire and would trip the limiter; only
     // playwright.config.ts sets this flag. The localhost check is the
     // backstop: even if the env var leaks into a real deployment, rate
