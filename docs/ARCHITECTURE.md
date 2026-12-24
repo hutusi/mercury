@@ -137,7 +137,7 @@ The mock-exam mode assumes a hostile client (see [ADR 0005](adr/0005-server-issu
 
 AI grading is called **only server-side, from the writing/speaking services**, through the stable facade `src/lib/ai/client.ts`. Two provider transports live behind it (see [ADR 0011](adr/0011-multi-provider-ai.md)), selected by pure env resolution in `src/lib/ai/provider.ts` — `MERCURY_AI_PROVIDER=anthropic|bailian` explicit, else auto-detect by configured key (`ANTHROPIC_API_KEY` before `DASHSCOPE_API_KEY`):
 
-- **Anthropic** (`anthropic.ts`): `messages.parse()` + `zodOutputFormat()` — the schema is enforced server-side, no JSON scraping. Default model `claude-sonnet-5`.
+- **Anthropic** (`anthropic.ts`): `zodOutputFormat()` — the schema is enforced server-side, no JSON scraping. It uses `messages.create()` and parses after reading `stop_reason`, so a reply cut off by the token cap is reported as `truncated`. Default model `claude-sonnet-5`.
 - **Bailian / DashScope** (`bailian.ts`): GLM via the OpenAI-compatible endpoint with `response_format: json_object` and thinking disabled (GLM structured output requires non-thinking mode); the zod-derived JSON Schema is embedded in the system prompt, the reply zod-validated, with one repair round-trip before failing. Default model `glm-5.2`.
 
 `MERCURY_AI_MODEL` overrides the active provider's default; graded submissions persist whichever model ran (`activeAiModel()`).

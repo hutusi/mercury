@@ -56,6 +56,6 @@ export function requestFailureReason(
   if (error instanceof sdk.APIConnectionTimeoutError) return "timeout";
   if (error instanceof sdk.APIConnectionError) return "connection";
   if (error instanceof sdk.APIError) return "http_error";
-  // The SDK got a reply and failed to make sense of it (structured parse).
+  // No request error at all: the SDK got a reply it couldn't make sense of.
   return "schema_mismatch";
 }

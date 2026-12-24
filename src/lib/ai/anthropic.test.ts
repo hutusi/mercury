@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import Anthropic from "@anthropic-ai/sdk";
-import { anthropicPlainText } from "./anthropic";
+import { z } from "zod";
+import { anthropicPlainText, anthropicStructuredFeedback } from "./anthropic";
 import { AiUnavailableError } from "./errors";
 
 type SentBody = {
@@ -8,7 +9,7 @@ type SentBody = {
   max_tokens: number;
   system: string;
   messages: { role: string; content: string }[];
-  output_config?: { effort?: string };
+  output_config?: { effort?: string; format?: { type: string } };
 } & Record<string, unknown>;
 
 /** Anthropic client wired to an in-memory fetch: no network, no retries. */
@@ -53,15 +54,48 @@ function chat(api: Anthropic) {
   );
 }
 
-async function failure(api: Anthropic): Promise<AiUnavailableError> {
+function grade(api: Anthropic) {
+  return anthropicStructuredFeedback(
+    {
+      model: "claude-sonnet-5",
+      system: "You are an examiner.",
+      userContent: "Grade this",
+      schema: z.object({ score: z.number() }),
+      signal: AbortSignal.timeout(5_000),
+    },
+    api,
+  );
+}
+
+async function failure(
+  api: Anthropic,
+  call: (api: Anthropic) => Promise<unknown> = chat,
+): Promise<AiUnavailableError> {
   try {
-    await chat(api);
+    await call(api);
   } catch (error) {
     expect(error).toBeInstanceOf(AiUnavailableError);
     return error as AiUnavailableError;
   }
   throw new Error("expected the call to fail");
 }
+
+describe("anthropicStructuredFeedback", () => {
+  test("asks for the schema and returns the parsed reply", async () => {
+    const { api, sent } = fakeClient(() => message([THINKING, text('{"score":7}')]));
+    expect(await grade(api)).toEqual({ score: 7 });
+    expect(sent[0].output_config).toMatchObject({ format: { type: "json_schema" } });
+  });
+
+  test("tells a reply that was cut off from one with the wrong shape", async () => {
+    const cutOff = fakeClient(() => message([text('{"score":')], "max_tokens"));
+    expect((await failure(cutOff.api, grade)).reason).toBe("truncated");
+    const wrongShape = fakeClient(() => message([text('{"score":"high"}')]));
+    expect((await failure(wrongShape.api, grade)).reason).toBe("schema_mismatch");
+    const silent = fakeClient(() => message([THINKING]));
+    expect((await failure(silent.api, grade)).reason).toBe("empty_reply");
+  });
+});
 
 describe("anthropicPlainText", () => {
   test("leaves room for thinking and keeps it short", async () => {

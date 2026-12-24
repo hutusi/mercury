@@ -6,8 +6,8 @@ import { AiUnavailableError, requestFailureReason } from "./errors";
 
 /**
  * Anthropic transport: structured output enforced server-side via
- * `messages.parse` + `zodOutputFormat`, so the reply is schema-valid or the
- * request fails — no client-side repair loop needed.
+ * `zodOutputFormat`, so the reply is schema-valid or the request fails — no
+ * client-side repair loop needed.
  */
 
 let client: Anthropic | null = null;
@@ -17,24 +17,31 @@ function getClient(): Anthropic {
   return (client ??= new Anthropic({ timeout: AI_ATTEMPT_TIMEOUT_MS, maxRetries: AI_MAX_RETRIES }));
 }
 
-export async function anthropicStructuredFeedback<Schema extends z.ZodType>(req: {
-  model: string;
-  system: string;
-  userContent: string;
-  schema: Schema;
-  /** Overall deadline for the call, retries included. */
-  signal: AbortSignal;
-}): Promise<z.infer<Schema>> {
+export async function anthropicStructuredFeedback<Schema extends z.ZodType>(
+  req: {
+    model: string;
+    system: string;
+    userContent: string;
+    schema: Schema;
+    /** Overall deadline for the call, retries included. */
+    signal: AbortSignal;
+  },
+  clientOverride?: Anthropic,
+): Promise<z.infer<Schema>> {
+  const api = clientOverride ?? getClient();
+  const format = zodOutputFormat(req.schema);
   let response;
   try {
     // Sonnet 5: no temperature/top_p/top_k; adaptive thinking is the default.
-    response = await getClient().messages.parse(
+    // Not messages.parse(): it parses before we can read stop_reason, so a
+    // reply cut off mid-JSON would look like a schema mismatch.
+    response = await api.messages.create(
       {
         model: req.model,
         max_tokens: 16000,
         system: req.system,
         messages: [{ role: "user", content: req.userContent }],
-        output_config: { format: zodOutputFormat(req.schema) },
+        output_config: { format },
       },
       { signal: req.signal },
     );
@@ -51,12 +58,25 @@ export async function anthropicStructuredFeedback<Schema extends z.ZodType>(req:
   if (response.stop_reason === "max_tokens") {
     throw new AiUnavailableError("Response truncated at max_tokens", { reason: "truncated" });
   }
-  if (!response.parsed_output) {
+  const text = textOf(response);
+  if (!text) throw new AiUnavailableError("Model returned no text", { reason: "empty_reply" });
+  try {
+    return format.parse(text);
+  } catch (error) {
     throw new AiUnavailableError("Model output did not match the schema", {
       reason: "schema_mismatch",
+      cause: error,
     });
   }
-  return response.parsed_output;
+}
+
+/** The reply's text, without the thinking blocks around it. */
+function textOf(response: Anthropic.Message): string {
+  return response.content
+    .filter((block) => block.type === "text")
+    .map((block) => block.text)
+    .join("")
+    .trim();
 }
 
 /**
@@ -104,11 +124,7 @@ export async function anthropicPlainText(
     throw new AiUnavailableError("Model refused the request", { reason: "refusal" });
   }
   // max_tokens truncation is tolerated here: a clipped chat reply beats a 503.
-  const text = response.content
-    .filter((block): block is Anthropic.TextBlock => block.type === "text")
-    .map((block) => block.text)
-    .join("")
-    .trim();
+  const text = textOf(response);
   if (!text) throw new AiUnavailableError("Model returned no text", { reason: "empty_reply" });
   return text;
 }
