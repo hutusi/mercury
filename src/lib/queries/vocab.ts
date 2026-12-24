@@ -12,9 +12,8 @@ export { MAX_DUE_PER_SESSION, MAX_NEW_PER_SESSION } from "../srs";
 
 /**
  * Due/fresh counts only — the daily plan needs two integers, not 575
- * detoasted content rows (the overview query below stays full-row for the
- * pinned v1 contract). cache(): the shell's nav badge and the plan both ask
- * in the same render.
+ * detoasted content rows. cache(): the shell's nav badge, the plan, and the
+ * vocabulary page all ask in the same render.
  */
 export const getVocabCounts = cache(async (userId: string) => {
   const [[words], [cards]] = await Promise.all([
@@ -54,7 +53,34 @@ export async function countDueReviewCards(userId: string, dayStart: Date): Promi
   return row?.due ?? 0;
 }
 
-/** Word list (one track, or all when null) plus per-user SRS aggregates for the overview. */
+/**
+ * The web word list: every word on every track (ADR 0029) with only what a row
+ * shows, and which ones the learner has started. Counts come from
+ * getVocabCounts, which the shell has already asked for in the same render.
+ */
+export async function getVocabWordList(userId: string) {
+  const [words, cards] = await Promise.all([
+    db
+      .select({
+        id: vocabWords.id,
+        track: vocabWords.track,
+        topic: vocabWords.topic,
+        headword: vocabWords.headword,
+        ipa: vocabWords.ipa,
+        pos: vocabWords.pos,
+        translationZh: vocabWords.translationZh,
+      })
+      .from(vocabWords)
+      .orderBy(vocabWords.sortOrder),
+    db.select({ wordId: srsCards.wordId }).from(srsCards).where(eq(srsCards.userId, userId)),
+  ]);
+  return { words, startedIds: new Set(cards.map((c) => c.wordId)) };
+}
+
+/**
+ * Full word rows (one track, or all when null) plus per-user SRS aggregates,
+ * for `GET /api/v1/vocab/overview`: the rows are part of the v1 contract.
+ */
 export async function getVocabOverview(userId: string, track: Track | null) {
   const [words, cards] = await Promise.all([
     db.query.vocabWords.findMany({

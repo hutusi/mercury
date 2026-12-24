@@ -84,7 +84,9 @@ describe("apiHandler", () => {
   });
 
   test("AiUnavailableError maps to 503 without leaking the internal message", async () => {
-    const { status, body } = await runWithError(new AiUnavailableError("key missing"));
+    const { status, body } = await runWithError(
+      new AiUnavailableError("key missing", { reason: "http_error" }),
+    );
     expect(status).toBe(503);
     expect(body.error.code).toBe("ai_unavailable");
     expect(body.error.message).not.toContain("key");

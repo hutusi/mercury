@@ -9,7 +9,7 @@ export const GET = apiHandler(async (req, ctx: { params: Promise<{ examId: strin
 
   const data = await getExamIntro(user.id, examId);
   if (!data) throw new NotFoundError(`Unknown exam: ${examId}`);
-  const { exam, inProgress } = data;
+  const { exam, inProgressAttemptId } = data;
 
   return Response.json({
     id: exam.id,
@@ -18,14 +18,7 @@ export const GET = apiHandler(async (req, ctx: { params: Promise<{ examId: strin
     titleZh: exam.titleZh,
     descriptionZh: exam.descriptionZh,
     totalQuestions: exam.totalQuestions,
-    sections: exam.sections.map((s) => ({
-      id: s.id,
-      kind: s.kind,
-      title: s.title,
-      titleZh: s.titleZh,
-      durationSeconds: s.durationSeconds,
-      questionCount: s.groups.reduce((n, g) => n + g.questions.length, 0),
-    })),
-    inProgressAttemptId: inProgress?.id ?? null,
+    sections: exam.sections,
+    inProgressAttemptId,
   });
 });

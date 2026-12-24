@@ -3,8 +3,9 @@ import type { SpeakingPartType, WritingTaskType } from "../../content/types";
 import { anthropicPlainText, anthropicStructuredFeedback } from "./anthropic";
 import { bailianPlainText, bailianStructuredFeedback } from "./bailian";
 import { AI_AUTHORING_BUDGET_MS, AI_CALL_BUDGET_MS } from "./budget";
-import { AiUnavailableError } from "./errors";
-import { modelForProvider, resolveAiProvider } from "./provider";
+import { aiUnconfiguredError } from "./errors";
+import { logAiFailure, type AiCall } from "./failure-log";
+import { modelForProvider, resolveAiProvider, type AiProvider } from "./provider";
 import {
   bookTutorSystemPrompt,
   speakingSystemPrompt,
@@ -25,10 +26,11 @@ import {
  * AiUnavailableError; the provider transports live in anthropic.ts and
  * bailian.ts, selected by provider.ts. Every transport failure surfaces as
  * AiUnavailableError so the self-assessment degradation contract holds
- * regardless of provider.
+ * regardless of provider — and is logged here, once, because every caller
+ * goes on to swallow it.
  */
 
-export { AiUnavailableError } from "./errors";
+export { aiUnconfiguredError, AiUnavailableError } from "./errors";
 
 export function isAiEnabled(): boolean {
   return resolveAiProvider() !== null;
@@ -40,26 +42,36 @@ export function activeAiModel(): string | null {
   return provider ? modelForProvider(provider) : null;
 }
 
+/** Run one provider call; a failure is logged, then rethrown for the caller. */
+async function callProvider<T>(
+  call: AiCall,
+  run: (provider: AiProvider, model: string) => Promise<T>,
+): Promise<T> {
+  const provider = resolveAiProvider();
+  if (!provider) throw aiUnconfiguredError();
+  const model = modelForProvider(provider);
+  const startedAt = Date.now();
+  try {
+    return await run(provider, model);
+  } catch (error) {
+    logAiFailure(error, { call, provider, model, elapsedMs: Date.now() - startedAt });
+    throw error;
+  }
+}
+
 async function requestStructuredFeedback<Schema extends z.ZodType>(
+  call: AiCall,
   system: string,
   userContent: string,
   schema: Schema,
   budgetMs: number = AI_CALL_BUDGET_MS,
 ): Promise<z.infer<Schema>> {
-  const provider = resolveAiProvider();
-  if (!provider) {
-    throw new AiUnavailableError("No AI provider is configured");
-  }
-  const req = {
-    model: modelForProvider(provider),
-    system,
-    userContent,
-    schema,
-    signal: AbortSignal.timeout(budgetMs),
-  };
-  return provider === "anthropic"
-    ? anthropicStructuredFeedback(req)
-    : bailianStructuredFeedback(req);
+  return callProvider(call, (provider, model) => {
+    const req = { model, system, userContent, schema, signal: AbortSignal.timeout(budgetMs) };
+    return provider === "anthropic"
+      ? anthropicStructuredFeedback(req)
+      : bailianStructuredFeedback(req);
+  });
 }
 
 /**
@@ -75,7 +87,13 @@ export async function getStructuredDraft<Schema extends z.ZodType>(req: {
   userContent: string;
   schema: Schema;
 }): Promise<z.infer<Schema>> {
-  return requestStructuredFeedback(req.system, req.userContent, req.schema, AI_AUTHORING_BUDGET_MS);
+  return requestStructuredFeedback(
+    "draft",
+    req.system,
+    req.userContent,
+    req.schema,
+    AI_AUTHORING_BUDGET_MS,
+  );
 }
 
 /**
@@ -103,6 +121,7 @@ ${sanitizeUntrusted(req.userText)}
 
 Grade the learner's response to the task above and produce the structured feedback.`;
   return requestStructuredFeedback(
+    "writing",
     writingSystemPrompt(req.taskType),
     userContent,
     WritingFeedbackSchema,
@@ -126,6 +145,7 @@ ${sanitizeUntrusted(req.transcript)}
 
 Evaluate the learner's spoken answer (transcribed above) and produce the structured feedback.`;
   return requestStructuredFeedback(
+    "speaking",
     speakingSystemPrompt(req.partType),
     userContent,
     SpeakingFeedbackSchema,
@@ -137,22 +157,21 @@ Evaluate the learner's spoken answer (transcribed above) and produce the structu
  * sanitization live here so both tutor surfaces cannot drift apart.
  */
 async function plainTextChat(
+  call: AiCall,
   system: string,
   messages: { role: "user" | "assistant"; content: string }[],
 ): Promise<string> {
-  const provider = resolveAiProvider();
-  if (!provider) {
-    throw new AiUnavailableError("No AI provider is configured");
-  }
-  const chatReq = {
-    model: modelForProvider(provider),
-    signal: AbortSignal.timeout(AI_CALL_BUDGET_MS),
-    system,
-    messages: messages.map((m) =>
-      m.role === "user" ? { ...m, content: sanitizeUntrusted(m.content) } : m,
-    ),
-  };
-  return provider === "anthropic" ? anthropicPlainText(chatReq) : bailianPlainText(chatReq);
+  return callProvider(call, (provider, model) => {
+    const chatReq = {
+      model,
+      signal: AbortSignal.timeout(AI_CALL_BUDGET_MS),
+      system,
+      messages: messages.map((m) =>
+        m.role === "user" ? { ...m, content: sanitizeUntrusted(m.content) } : m,
+      ),
+    };
+    return provider === "anthropic" ? anthropicPlainText(chatReq) : bailianPlainText(chatReq);
+  });
 }
 
 /**
@@ -163,7 +182,7 @@ export async function getTutorReply(req: {
   learnerContext: string | null;
   messages: { role: "user" | "assistant"; content: string }[];
 }): Promise<string> {
-  return plainTextChat(tutorSystemPrompt(req.learnerContext), req.messages);
+  return plainTextChat("tutor", tutorSystemPrompt(req.learnerContext), req.messages);
 }
 
 /**
@@ -177,5 +196,9 @@ export async function getBookTutorReply(req: {
   learnerContext: string | null;
   messages: { role: "user" | "assistant"; content: string }[];
 }): Promise<string> {
-  return plainTextChat(bookTutorSystemPrompt(req.bookContext, req.learnerContext), req.messages);
+  return plainTextChat(
+    "book_tutor",
+    bookTutorSystemPrompt(req.bookContext, req.learnerContext),
+    req.messages,
+  );
 }

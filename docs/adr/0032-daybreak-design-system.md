@@ -1,6 +1,6 @@
 # ADR 0032: Daybreak design system, shell/flow layouts, and a Chinese heading webfont
 
-**Status:** Accepted (2026-10). Supersedes the "Lexicon" rules in docs/DESIGN.md (2px radius, no shadows, cinnabar as the single accent, no CJK webfont, mono micro-labels).
+**Status:** Accepted (2026-10); the Chinese heading webfont is revised by [ADR 0034](0034-subset-chinese-heading-font.md). Supersedes the "Lexicon" rules in docs/DESIGN.md (2px radius, no shadows, cinnabar as the single accent, no CJK webfont, mono micro-labels).
 
 ## Context
 

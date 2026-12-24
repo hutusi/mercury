@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { QuestionsForm } from "@/components/exercise/QuestionsForm";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import type { ExamSection } from "@/content/types";
 import type { AnswerMap } from "@/lib/db/schema";
+import type { ReviewSection } from "@/lib/exam-utils";
 import { useT } from "@/lib/i18n/LocaleProvider";
 
 /**
@@ -16,7 +16,7 @@ export function AnswerReview({
   sections,
   answers,
 }: {
-  sections: ExamSection[];
+  sections: ReviewSection[];
   answers: AnswerMap;
 }) {
   const t = useT();
@@ -41,7 +41,7 @@ export function AnswerReview({
       </div>
 
       {sections.map((section) => {
-        const questions = section.groups.flatMap((g) => g.questions);
+        const { questions } = section;
         const numbers = Object.fromEntries(questions.map((q, i) => [q.id, i + 1]));
         const visible = questions.filter(
           (q) => filter === "all" || answers[q.id] !== q.correctIndex,

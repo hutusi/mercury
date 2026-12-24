@@ -1,6 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { activeAiModel, AiUnavailableError, getSpeakingFeedback, isAiEnabled } from "../ai/client";
+import { activeAiModel, aiUnconfiguredError, getSpeakingFeedback, isAiEnabled } from "../ai/client";
 import type { SpeakingFeedback } from "../ai/schemas";
 import type { SpeakingPartType } from "../../content/types";
 import { gradingInputHash } from "../ai-grading-core";
@@ -235,7 +235,7 @@ export async function retrySpeakingFeedbackForUser(
     throw new NotFoundError("Submission not found");
   }
   if (!isAiEnabled()) {
-    throw new AiUnavailableError("No AI provider is configured");
+    throw aiUnconfiguredError();
   }
 
   const inputHash = gradingInputHash({ submissionId: submission.id });

@@ -171,6 +171,29 @@ describe("Daybreak design guard", () => {
     expect(offenders(EMOJI)).toEqual([]);
   });
 
+  it("sets italic only together with font-serif", () => {
+    // The italic face is a separate font family, reached by the
+    // .font-serif.italic rule in globals.css. `italic` on its own would get a
+    // slanted fake instead, and nothing else would notice.
+    const bad = FILES.filter((f) => {
+      const classAttrs = f.text.match(/className=(?:"[^"]*"|\{[^}]*\})/g) ?? [];
+      return classAttrs.some(
+        (attr) => /(?<![\w-])italic\b/.test(attr) && !/\bfont-serif\b/.test(attr),
+      );
+    }).map((f) => f.file);
+    expect(bad).toEqual([]);
+  });
+
+  it("keeps font-serif at medium weight, the only one Chinese headings ship in", () => {
+    // A browser would fake the bold for Chinese text (ADR 0034). The wordmark
+    // and the italic labels are always Latin.
+    const bad = FILES.filter((f) => {
+      const strings = f.text.match(/"[^"\n]*\bfont-serif\b[^"\n]*"/g) ?? [];
+      return strings.some((s) => /\bfont-(?:semibold|bold)\b/.test(s) && !/\bitalic\b/.test(s));
+    }).map((f) => f.file);
+    expect(bad).toEqual([path.join("src", "components", "layout", "Wordmark.tsx")]);
+  });
+
   it("uses bundled fonts so builds do not depend on Google Fonts", () => {
     expect(offenders(/next\/font\/google/)).toEqual([]);
   });

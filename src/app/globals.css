@@ -3,8 +3,7 @@
 /* Noto Serif SC, headings only, as unicode-range slices: a page downloads just
    the glyph slices its Chinese headings use. zh body text stays on the
    platform sans (PingFang / YaHei / Noto Sans CJK) — see ADR 0032. */
-@import "@fontsource/noto-serif-sc/500.css";
-@import "@fontsource/noto-serif-sc/600.css";
+@import "./fonts/noto-serif-sc/index.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -197,6 +196,15 @@
   --kbd-foreground: oklch(0.185 0.012 262);
   --toast-dot: oklch(0.52 0.12 255);
   --shc: 0.06 0.01 262;
+}
+
+/* Serif italics have their own, un-preloaded font family (see the root
+   layout). Two classes outrank .font-serif, so `italic` must sit on the same
+   element as `font-serif`; design-guard.test.ts checks that it does. */
+@layer utilities {
+  .font-serif.italic {
+    font-family: var(--font-newsreader-italic), var(--font-serif);
+  }
 }
 
 @layer base {

@@ -459,7 +459,7 @@ export function StudySession({
             id="study-card-answer"
             className="flex flex-col gap-3.5 border-t border-border px-5 pt-6 pb-7 sm:px-8"
           >
-            <p className="text-center font-serif text-[1.625rem] leading-snug font-semibold">
+            <p className="text-center font-serif text-[1.625rem] leading-snug font-medium">
               {card.translationZh}
             </p>
             <p className="text-center text-[0.9375rem] text-pretty text-muted-foreground">

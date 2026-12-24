@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { z } from "zod";
 import { AI_ATTEMPT_TIMEOUT_MS, AI_MAX_RETRIES } from "./budget";
-import { AiUnavailableError } from "./errors";
+import { AiUnavailableError, requestFailureReason } from "./errors";
 
 /**
  * Bailian (Alibaba Cloud Model Studio / DashScope) transport over the
@@ -51,16 +51,21 @@ async function requestOnce(
       { signal },
     );
   } catch (error) {
-    throw new AiUnavailableError("Bailian API request failed", { cause: error });
+    throw new AiUnavailableError("Bailian API request failed", {
+      reason: requestFailureReason(error, OpenAI),
+      cause: error,
+    });
   }
 
   const choice = response.choices?.[0];
-  if (!choice) throw new AiUnavailableError("Bailian returned no choices");
+  if (!choice)
+    throw new AiUnavailableError("Bailian returned no choices", { reason: "empty_reply" });
   if (choice.finish_reason === "length") {
-    throw new AiUnavailableError("Response truncated at max_tokens");
+    throw new AiUnavailableError("Response truncated at max_tokens", { reason: "truncated" });
   }
   const content = choice.message?.content;
-  if (!content) throw new AiUnavailableError("Bailian returned empty content");
+  if (!content)
+    throw new AiUnavailableError("Bailian returned empty content", { reason: "empty_reply" });
   return content;
 }
 
@@ -135,10 +140,12 @@ Reply again with ONLY the corrected JSON object.`,
   );
   const reparsed = tryParse(repaired, req.schema);
   if (reparsed.success) return reparsed.data;
-  // Keep the zod diagnostics in the (log-only) message — the API handler
-  // maps AiUnavailableError to a generic 503 without leaking it.
+  // The diagnostics help the authoring scripts, which print this message.
+  // Runtime never does: failure-log.ts records the reason only, and the API
+  // handler maps the error to a generic 503.
   throw new AiUnavailableError(
     `Model output did not match the schema after repair: ${reparsed.problem}`,
+    { reason: "schema_mismatch" },
   );
 }
 
@@ -170,10 +177,14 @@ export async function bailianPlainText(
       { signal: req.signal },
     );
   } catch (error) {
-    throw new AiUnavailableError("Bailian API request failed", { cause: error });
+    throw new AiUnavailableError("Bailian API request failed", {
+      reason: requestFailureReason(error, OpenAI),
+      cause: error,
+    });
   }
 
   const content = response.choices?.[0]?.message?.content?.trim();
-  if (!content) throw new AiUnavailableError("Bailian returned empty content");
+  if (!content)
+    throw new AiUnavailableError("Bailian returned empty content", { reason: "empty_reply" });
   return content;
 }

@@ -8,6 +8,7 @@ import { isEmailEnabled } from "../email/enabled";
 import { sendEmail } from "../email/send";
 import { resetPasswordEmail, verificationEmail } from "../email/templates";
 import { siteBaseUrl } from "../site-url";
+import { rateLimitOptions } from "./rate-limit";
 import { enabledSocialProviders } from "./social-providers";
 
 // The origin must match the request or better-auth rejects it. siteBaseUrl()
@@ -116,13 +117,16 @@ export const auth = betterAuth({
         },
       }
     : {}),
-  // E2E tests register users rapid-fire and would trip better-auth's
-  // production rate limiter; only scripts/e2e-server.sh sets this flag.
-  // The localhost check is the backstop: even if the env var leaks into a
-  // real deployment, rate limiting stays on for non-local origins.
-  ...(process.env.MERCURY_DISABLE_RATE_LIMIT === "1" && baseURL.startsWith("http://localhost")
-    ? { rateLimit: { enabled: false } }
-    : {}),
+  rateLimit: {
+    ...rateLimitOptions,
+    // E2E tests register users rapid-fire and would trip the limiter; only
+    // playwright.config.ts sets this flag. The localhost check is the
+    // backstop: even if the env var leaks into a real deployment, rate
+    // limiting stays on for non-local origins.
+    ...(process.env.MERCURY_DISABLE_RATE_LIMIT === "1" && baseURL.startsWith("http://localhost")
+      ? { enabled: false }
+      : {}),
+  },
   // Native clients can't silently re-login, so give sessions a 30-day cap;
   // getSession slides the expiry at most once a day. Applies to web cookies too.
   session: {

@@ -7,7 +7,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
     <span
       aria-hidden
       className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-full bg-avatar font-serif text-[0.9375rem] font-semibold text-avatar-foreground",
+        "flex size-8 shrink-0 items-center justify-center rounded-full bg-avatar font-serif text-[0.9375rem] font-medium text-avatar-foreground",
         className,
       )}
     >

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth/client";
+import { authErrorText } from "@/lib/auth/error-text";
 import { useLocale, useT } from "@/lib/i18n/LocaleProvider";
 import { localePath } from "@/lib/i18n/routing";
 
@@ -40,7 +41,7 @@ export default function LoginPage() {
     try {
       const { error } = await authClient.signIn.email({ email, password });
       if (error) {
-        setError(error.message ?? t.auth.genericError);
+        setError(authErrorText(error, t));
         return;
       }
       navigated = true;
@@ -76,6 +77,7 @@ export default function LoginPage() {
           <Input
             id="email"
             type="email"
+            autoComplete="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -95,6 +97,7 @@ export default function LoginPage() {
           </div>
           <PasswordInput
             id="password"
+            autoComplete="current-password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}

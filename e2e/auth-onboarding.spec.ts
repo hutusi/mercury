@@ -23,6 +23,22 @@ test("register → forced onboarding → dashboard", async ({ page }) => {
   await expect(page.getByText(t.auth.verifyBannerTitle)).toHaveCount(0);
 });
 
+test("sign-in: a wrong password is explained in Chinese, and the form supports autofill", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  const email = page.locator("#email");
+  const password = page.locator("#password");
+  await expect(email).toHaveAttribute("autocomplete", "email");
+  await expect(password).toHaveAttribute("autocomplete", "current-password");
+
+  await email.fill("nobody@example.com");
+  await password.fill("wrong-password");
+  await page.getByRole("button", { name: t.auth.signIn, exact: true }).click();
+  // Next's route announcer is an alert too.
+  await expect(page.locator("form").getByRole("alert")).toHaveText(t.auth.invalidCredentials);
+});
+
 test("onboarding goal step: fill target + self-rating, then submit", async ({ page }) => {
   await registerUser(page);
 

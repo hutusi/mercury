@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { allExams } from "../content/load";
-import { acceptSectionAnswers, examRemainingMs, gradeExam, sanitizeSections } from "./exam-utils";
+import {
+  acceptSectionAnswers,
+  examRemainingMs,
+  gradeExam,
+  reviewSections,
+  sanitizeSections,
+} from "./exam-utils";
 
 const toeicMiniExam = allExams.find((e) => e.id === "exam-toeic-mini")!;
 const ieltsMiniExam = allExams.find((e) => e.id === "exam-ielts-mini")!;
@@ -24,6 +30,21 @@ describe("sanitizeSections", () => {
     expect(sanitized[0].groups[0].script?.length).toBeGreaterThan(0);
     const total = sanitized.flatMap((s) => s.groups.flatMap((g) => g.questions)).length;
     expect(total).toBe(25);
+  });
+});
+
+describe("reviewSections", () => {
+  test("keeps every question with its key and drops passages and scripts", () => {
+    for (const exam of allExams) {
+      const review = reviewSections(exam.sections);
+      expect(review.flatMap((s) => s.questions.map((q) => q.id))).toEqual(
+        exam.sections.flatMap((s) => s.groups.flatMap((g) => g.questions.map((q) => q.id))),
+      );
+      const json = JSON.stringify(review);
+      expect(json).toContain("explanationZh");
+      expect(json).not.toContain('"passage"');
+      expect(json).not.toContain('"script"');
+    }
   });
 });
 

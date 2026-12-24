@@ -11,7 +11,7 @@ export type SendTutorMessageResult =
   | ({ ok: true } & ChatReply)
   | {
       ok: false;
-      error: "ai_unavailable" | "limit_reached" | "in_progress" | "invalid_input";
+      error: "ai_unavailable" | "ai_failed" | "limit_reached" | "in_progress" | "invalid_input";
     };
 
 /**
@@ -27,7 +27,10 @@ export async function sendTutorMessage(input: unknown): Promise<SendTutorMessage
     const reply = await sendChatMessageForUser(user.id, input);
     return { ok: true, ...reply };
   } catch (error) {
-    if (error instanceof AiUnavailableError) return { ok: false, error: "ai_unavailable" };
+    if (error instanceof AiUnavailableError) {
+      // Only a missing key is a dead end; a provider hiccup is worth a retry.
+      return { ok: false, error: error.reason === "unconfigured" ? "ai_unavailable" : "ai_failed" };
+    }
     if (error instanceof LimitExceededError) return { ok: false, error: "limit_reached" };
     if (
       error instanceof ConflictError &&

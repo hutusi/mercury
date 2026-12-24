@@ -1,6 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { activeAiModel, AiUnavailableError, getBookTutorReply, isAiEnabled } from "../ai/client";
+import { activeAiModel, aiUnconfiguredError, getBookTutorReply, isAiEnabled } from "../ai/client";
 import { bookChatGate, buildBookChatContext } from "../book-chat-core";
 import { buildChatWindow, chatClaimIsFresh } from "../chat-core";
 import { db } from "../db";
@@ -134,7 +134,7 @@ export async function sendBookChatMessageForUser(
   ]);
   const gate = bookChatGate({ enabled: isAiEnabled(), entitled: entitlements.bookChatEnabled });
   if (gate === "ai_unavailable") {
-    throw new AiUnavailableError("No AI provider is configured");
+    throw aiUnconfiguredError();
   }
   if (gate === "premium_required") {
     // The first hard premium gate (ADR 0025's reserved recipe).

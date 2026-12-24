@@ -2,6 +2,7 @@ import type {
   ExamGroup,
   ExamSection,
   ExamTrack,
+  McqQuestion,
   SanitizedQuestion,
   ScriptLine,
 } from "../content/types";
@@ -128,6 +129,36 @@ export function sanitizeSections(sections: SeededExamSection[]): SanitizedExamSe
       audioUrl: composeAudioUrl(group.audioUrl),
       questions: group.questions.map(({ id, stem, options }) => ({ id, stem, options })),
     })),
+  }));
+}
+
+/** A finished section as the answer review shows it: questions with their keys. */
+export interface ReviewSection {
+  id: string;
+  kind: ExamSection["kind"];
+  titleZh: string;
+  questions: Pick<McqQuestion, "id" | "stem" | "options" | "correctIndex" | "explanationZh">[];
+}
+
+/**
+ * Sections for the score report's answer review. Leaves out passages and
+ * scripts, most of a snapshot's weight, since the review doesn't show them.
+ * Carries answer keys: completed attempts only.
+ */
+export function reviewSections(sections: ExamSection[]): ReviewSection[] {
+  return sections.map((section) => ({
+    id: section.id,
+    kind: section.kind,
+    titleZh: section.titleZh,
+    questions: section.groups.flatMap((group) =>
+      group.questions.map(({ id, stem, options, correctIndex, explanationZh }) => ({
+        id,
+        stem,
+        options,
+        correctIndex,
+        explanationZh,
+      })),
+    ),
   }));
 }
 

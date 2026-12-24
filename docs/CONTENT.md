@@ -76,6 +76,10 @@ Review checklist for generated questions: the answer is truly stated in the text
 
 If a shipped question genuinely must change facts, the swap is only allowed **with a migration in the same PR** that deletes its rows from `mistake_states` and `mistake_clears` (`kind`, `ref_id`, `question_id` scoped to the affected questions — see `drizzle/0023_lucky_thunderbolt_ross.sql` for the pattern). The mistake then disappears rather than mutating into a different question. That cost is the point: it should be cheaper to leave a weak question alone, or to give the replacement a new id, than to reuse one.
 
+## Chinese heading characters
+
+Chinese headings use a font cut to the characters in the dictionary, every `titleZh`, and every vocabulary `translationZh` ([ADR 0034](adr/0034-subset-chinese-heading-font.md)). When new content brings a new character, `src/content/heading-glyphs.test.ts` fails: run `bun run content:fonts` (offline, about 10 seconds) and commit `src/app/fonts/noto-serif-sc/`.
+
 ## Validation
 
 Three layers enforce the same invariants:

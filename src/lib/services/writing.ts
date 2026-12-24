@@ -1,6 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { activeAiModel, AiUnavailableError, getWritingFeedback, isAiEnabled } from "../ai/client";
+import { activeAiModel, aiUnconfiguredError, getWritingFeedback, isAiEnabled } from "../ai/client";
 import type { WritingFeedback } from "../ai/schemas";
 import type { WritingTaskType } from "../../content/types";
 import { gradingInputHash } from "../ai-grading-core";
@@ -234,7 +234,7 @@ export async function retryWritingFeedbackForUser(
   }
   if (!isAiEnabled()) {
     // Keyless is a supported submit path, but a retry has no work it can do.
-    throw new AiUnavailableError("No AI provider is configured");
+    throw aiUnconfiguredError();
   }
 
   const inputHash = gradingInputHash({ submissionId: submission.id });
