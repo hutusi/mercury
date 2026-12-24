@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { registerAndOnboard, t } from "./helpers";
 
 const SPOKEN = "I would like to talk about a book that changed how I plan my working week";
@@ -76,4 +76,83 @@ test("speaking: record, review the transcript, submit into self-assessment", asy
     "href",
     "/zh/speaking",
   );
+});
+
+/** Open the first prompt and get past the preparation countdown. */
+async function startTake(page: Page) {
+  await registerAndOnboard(page, "toeic");
+  await page.goto("/speaking");
+  await page.locator('a[href^="/zh/speaking/"]').first().click();
+  await page.waitForURL(/\/zh\/speaking\/[^/]+$/);
+  await page.getByRole("button", { name: t.speaking.startPrep }).click();
+  const skip = page.getByRole("button", { name: t.speaking.skipPrep });
+  const stop = page.getByRole("button", { name: t.speaking.stop });
+  await expect(skip.or(stop).first()).toBeVisible();
+  if (await skip.isVisible()) await skip.click();
+}
+
+test("speaking: a pause that ends the browser's session doesn't end the take", async ({ page }) => {
+  // Each session hears one phrase, then ends by itself, as Chrome does.
+  await page.addInitScript(() => {
+    const phrases = ["First I would explain the delay", "then I would offer a new date"];
+    class PausingRecognition {
+      onresult: ((e: unknown) => void) | null = null;
+      onerror: ((e: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {
+        const transcript = phrases.shift();
+        if (!transcript) return;
+        setTimeout(() => {
+          this.onresult?.({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript } }] });
+          this.onend?.();
+        }, 1200);
+      }
+      stop() {
+        setTimeout(() => this.onend?.(), 50);
+      }
+      abort() {}
+    }
+    (window as unknown as Record<string, unknown>).SpeechRecognition = PausingRecognition;
+  });
+
+  await startTake(page);
+  const whole = page.getByText("First I would explain the delay then I would offer a new date");
+  await expect(whole).toBeVisible();
+  await expect(page.getByText(t.speaking.recording)).toBeVisible();
+  await page.getByRole("button", { name: t.speaking.stop }).click();
+
+  // The take reports the seconds it ran, not the whole allowance.
+  const heading = page.getByRole("heading", { name: new RegExp(t.speaking.transcript) });
+  await expect(heading).toBeVisible();
+  await expect(whole).toBeVisible();
+  const seconds = Number(/\d+/.exec((await heading.textContent()) ?? "")?.[0]);
+  expect(seconds).toBeGreaterThanOrEqual(2);
+  expect(seconds).toBeLessThan(15);
+});
+
+test("speaking: an unreachable speech service says so and offers the self-check", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    class OfflineRecognition {
+      onresult: ((e: unknown) => void) | null = null;
+      onerror: ((e: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {
+        setTimeout(() => {
+          this.onerror?.({ error: "network" });
+          this.onend?.();
+        }, 50);
+      }
+      stop() {}
+      abort() {}
+    }
+    (window as unknown as Record<string, unknown>).SpeechRecognition = OfflineRecognition;
+  });
+
+  await startTake(page);
+  await expect(page.getByText(t.speaking.recognitionFailed)).toBeVisible();
+  await expect(page.getByRole("heading", { name: t.speaking.checklist })).toBeVisible();
+  // Not a dead end: the recorder is ready for another try.
+  await expect(page.getByRole("button", { name: t.speaking.startPrep })).toBeVisible();
 });

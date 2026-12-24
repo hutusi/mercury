@@ -65,6 +65,8 @@ export function SpeakingRunner({
   const [finalText, setFinalText] = useState("");
   const [interimText, setInterimText] = useState("");
   const [micError, setMicError] = useState<string | null>(null);
+  // Speech recognition can't work here right now: offer the self-check too.
+  const [recognitionDown, setRecognitionDown] = useState(false);
   const [result, setResult] = useState<SpeakingResult | null>(null);
   const [spokenSeconds, setSpokenSeconds] = useState(0);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -75,6 +77,7 @@ export function SpeakingRunner({
   const recognizerRef = useRef<Recognizer | null>(null);
   const deadlineRef = useRef(0);
   const recordStartRef = useRef(0);
+  const heardRef = useRef(false);
   const doneRef = useRef<HTMLDivElement>(null);
   const submissionRequestRef = useRef<LogicalRequestId | null>(null);
   const retryRequestRef = useRef<LogicalRequestId | null>(null);
@@ -135,6 +138,8 @@ export function SpeakingRunner({
   }, [phase]);
 
   function beginPrep() {
+    setMicError(null);
+    setRecognitionDown(false);
     if (prepSeconds <= 0) {
       beginRecording();
       return;
@@ -147,24 +152,33 @@ export function SpeakingRunner({
   function beginRecording() {
     submissionRequestRef.current = null;
     draft.clear();
-    setMicError(null);
     setFinalText("");
     setInterimText("");
+    heardRef.current = false;
+    // A previous take may still be delivering late results.
+    recognizerRef.current?.abort();
     const recognizer = createRecognizer({
       onTranscript: (final, interim) => {
+        heardRef.current = true;
         setFinalText(final);
         setInterimText(interim);
       },
       onError: (error) => {
-        if (error === "not-allowed" || error === "service-not-allowed") {
-          setMicError(t.speaking.micDenied);
-          setPhase("idle");
-        } else if (error === "no-speech") {
+        if (error === "no-speech") {
           setMicError(t.speaking.noSpeech);
+        } else if (error === "not-allowed" || error === "service-not-allowed") {
+          setMicError(t.speaking.micDenied);
+        } else {
+          setMicError(
+            error === "audio-capture" ? t.speaking.micMissing : t.speaking.recognitionFailed,
+          );
+          setRecognitionDown(true);
         }
       },
+      // Fires after stopRecording too, where the take is already closed.
       onEnd: () => {
-        if (phaseRef.current === "recording") setPhase("review");
+        // Ended without us: review what was said, or start over if nothing was.
+        if (phaseRef.current === "recording") closeTake(heardRef.current ? "review" : "idle");
       },
     });
     if (!recognizer) return;
@@ -176,10 +190,17 @@ export function SpeakingRunner({
     recognizer.start();
   }
 
+  /** The one way out of recording: every take records how long it really ran. */
+  function closeTake(next: "review" | "idle") {
+    setSpokenSeconds(Math.max(1, Math.round((Date.now() - recordStartRef.current) / 1000)));
+    setPhase(next);
+  }
+
   function stopRecording() {
-    setSpokenSeconds(Math.round((Date.now() - recordStartRef.current) / 1000));
+    // Straight to review even if nothing was heard yet: the last words often
+    // arrive just after stop().
+    closeTake("review");
     recognizerRef.current?.stop();
-    setPhase("review");
   }
 
   function submit() {
@@ -336,7 +357,7 @@ export function SpeakingRunner({
   return (
     <div className="flex flex-col gap-4">
       {micError ? (
-        <Callout variant="accent" className="px-4 py-3 text-sm">
+        <Callout variant="accent" role="alert" className="px-4 py-3 text-sm">
           {micError}
         </Callout>
       ) : null}
@@ -353,6 +374,18 @@ export function SpeakingRunner({
           </button>
           <p className="mt-4 text-[0.9375rem] font-medium">{t.speaking.startPrep}</p>
           <p className="mt-1 text-[0.8125rem] text-muted-foreground">{t.speaking.readyHint}</p>
+        </div>
+      ) : null}
+
+      {phase === "idle" && recognitionDown ? (
+        <div className="mt-4 flex flex-col gap-8">
+          <SelfCheck
+            idPrefix="speak"
+            checklist={checklist}
+            checklistLabel={t.speaking.checklist}
+            modelAnswer={modelAnswer}
+            modelAnswerLabel={t.speaking.modelAnswer}
+          />
         </div>
       ) : null}
 

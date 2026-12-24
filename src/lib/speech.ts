@@ -197,20 +197,44 @@ export function createWordSpeaker(options: { rate?: number } = {}): WordSpeaker 
 
 export interface Recognizer {
   start(): void;
+  /** End the take; late results still arrive, then `onEnd` fires. */
   stop(): void;
+  /** Drop the take: no callback fires after this. */
   abort(): void;
 }
+
+/** Errors that retrying can't fix. Browsers follow each with `end`. */
+const FATAL_RECOGNITION_ERRORS = new Set([
+  "not-allowed",
+  "service-not-allowed",
+  "audio-capture",
+  "language-not-supported",
+]);
+/** A session that ends sooner than this having heard nothing is a misfire. */
+const MISFIRE_MS = 1000;
+/** Consecutive misfires before the take is given up. */
+const MAX_MISFIRES = 3;
+const MISFIRE_RETRY_MS = 500;
 
 /**
  * Continuous English speech recognition with interim results.
  * Chrome/Edge only; caller must gate on sttSupported().
+ *
+ * `continuous` is only a request: browsers end a session by themselves after
+ * a pause, a time limit, or a phrase (Android). A learner thinking mid-answer
+ * is not done, so the recognizer starts the next session and keeps one
+ * transcript, until stop(). It gives up — `onError`, then `onEnd` — on an
+ * error a retry can't fix, or when sessions keep failing with nothing heard.
+ * `onError("no-speech")` fires only when a whole take stayed silent.
  */
-export function createRecognizer(callbacks: {
-  onTranscript: (finalText: string, interimText: string) => void;
-  onError?: (error: string) => void;
-  onEnd?: () => void;
-}): Recognizer | null {
-  const Ctor = recognitionCtor();
+export function createRecognizer(
+  callbacks: {
+    onTranscript: (finalText: string, interimText: string) => void;
+    onError?: (error: string) => void;
+    onEnd?: () => void;
+  },
+  Ctor: SpeechRecognitionCtor | null = recognitionCtor(),
+): Recognizer | null {
   if (!Ctor) return null;
 
   const recognition = new Ctor();
@@ -218,22 +242,102 @@ export function createRecognizer(callbacks: {
   recognition.continuous = true;
   recognition.interimResults = true;
 
+  let state: "idle" | "listening" | "stopping" | "over" = "idle";
   let finalText = "";
+  let interimText = "";
+  // Per session: the error that preceded `end`, and whether it heard anything.
+  let sessionError: string | null = null;
+  let sessionHeard = false;
+  let sessionStartedAt = 0;
+  let misfires = 0;
+  let restartTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function finish(error: string | null) {
+    if (state === "over") return;
+    state = "over";
+    clearTimeout(restartTimer);
+    if (error) callbacks.onError?.(error);
+    callbacks.onEnd?.();
+  }
+
+  function finishStopped() {
+    finish(finalText ? null : "no-speech");
+  }
+
+  function startSession() {
+    restartTimer = undefined;
+    sessionError = null;
+    sessionHeard = false;
+    sessionStartedAt = Date.now();
+    try {
+      recognition.start();
+    } catch {
+      // Still winding down (InvalidStateError): treat it as a session that
+      // ended at once.
+      sessionEnded();
+    }
+  }
+
+  function sessionEnded() {
+    // Words the browser never finalized would vanish with the session.
+    if (interimText) {
+      finalText = `${finalText} ${interimText}`.trim();
+      interimText = "";
+      callbacks.onTranscript(finalText, "");
+    }
+    if (state === "stopping") return finishStopped();
+    if (state !== "listening") return;
+    if (sessionError && FATAL_RECOGNITION_ERRORS.has(sessionError)) return finish(sessionError);
+
+    const misfired =
+      !sessionHeard && (sessionError === "network" || Date.now() - sessionStartedAt < MISFIRE_MS);
+    misfires = misfired ? misfires + 1 : 0;
+    if (misfires >= MAX_MISFIRES) return finish(sessionError ?? "unknown");
+    if (misfired) restartTimer = setTimeout(startSession, MISFIRE_RETRY_MS);
+    else startSession();
+  }
 
   recognition.onresult = (event) => {
+    if (state === "over") return;
     let interim = "";
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const result = event.results[i];
       if (result.isFinal) {
-        finalText += `${result[0].transcript} `;
+        finalText = `${finalText} ${result[0].transcript.trim()}`.trim();
       } else {
         interim += result[0].transcript;
       }
     }
-    callbacks.onTranscript(finalText.trim(), interim);
+    interimText = interim.trim();
+    sessionHeard = true;
+    callbacks.onTranscript(finalText, interimText);
   };
-  recognition.onerror = (event) => callbacks.onError?.(event.error);
-  recognition.onend = () => callbacks.onEnd?.();
+  recognition.onerror = (event) => {
+    sessionError = event.error;
+  };
+  recognition.onend = sessionEnded;
 
-  return recognition;
+  return {
+    start() {
+      if (state !== "idle") return;
+      state = "listening";
+      startSession();
+    },
+    stop() {
+      if (state !== "listening") return;
+      state = "stopping";
+      if (restartTimer !== undefined) {
+        // Between sessions: there is no `end` to wait for.
+        clearTimeout(restartTimer);
+        finishStopped();
+      } else {
+        recognition.stop();
+      }
+    },
+    abort() {
+      state = "over";
+      clearTimeout(restartTimer);
+      recognition.abort();
+    },
+  };
 }

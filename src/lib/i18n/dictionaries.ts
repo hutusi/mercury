@@ -598,6 +598,10 @@ const zh = {
     submitting: "AI 点评中，约需 10-30 秒…",
     unsupported: "当前浏览器不支持语音识别，请使用 Chrome 或 Edge 浏览器",
     micDenied: "麦克风权限被拒绝，请在浏览器设置中允许使用麦克风",
+    micMissing:
+      "没有检测到可用的麦克风，请检查设备连接后重试；也可以先对照下方参考回答与清单自评。",
+    recognitionFailed:
+      "连不上语音识别服务，请检查网络后重试。Chrome 的语音识别依赖 Google 服务，如果一直连不上，可以换用 Edge；也可以先对照下方参考回答与清单自评。",
     noSpeech: "未检测到语音，请重试",
     fluency: "流利度",
     vocabulary: "词汇",
@@ -1369,6 +1373,10 @@ const en: Dictionary = {
     submitting: "AI is reviewing, this takes 10–30 seconds…",
     unsupported: "Speech recognition is not supported in this browser. Please use Chrome or Edge.",
     micDenied: "Microphone access denied. Please allow it in browser settings.",
+    micMissing:
+      "No microphone found. Check that one is connected and try again, or self-assess against the model answer and checklist below.",
+    recognitionFailed:
+      "Couldn't reach the speech recognition service. Check your connection and try again. Chrome relies on Google's servers for this, so if it keeps failing, try Edge, or self-assess against the model answer and checklist below.",
     noSpeech: "No speech detected, please try again",
     fluency: "Fluency",
     vocabulary: "Vocabulary",
