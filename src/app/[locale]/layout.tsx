@@ -11,8 +11,8 @@ import { siteUrl } from "@/lib/site-url";
 import "../globals.css";
 
 // Latin glyphs only: zh body text renders through the platform CJK faces in
-// --font-sans, zh headings through the self-hosted Noto Serif SC slices in
-// --font-serif (see globals.css).
+// --font-sans, zh headings through our cut of Noto Serif SC in --font-serif
+// (see globals.css).
 const plexSans = localFont({
   src: [
     { path: "../fonts/ibm-plex-sans-latin-400.woff2", weight: "400", style: "normal" },

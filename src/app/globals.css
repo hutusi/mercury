@@ -3,8 +3,7 @@
 /* Noto Serif SC, headings only, as unicode-range slices: a page downloads just
    the glyph slices its Chinese headings use. zh body text stays on the
    platform sans (PingFang / YaHei / Noto Sans CJK) — see ADR 0032. */
-@import "@fontsource/noto-serif-sc/500.css";
-@import "@fontsource/noto-serif-sc/600.css";
+@import "./fonts/noto-serif-sc/index.css";
 
 @custom-variant dark (&:is(.dark *));
 

@@ -310,9 +310,13 @@ describe("mock exams", () => {
 describe("content pipeline guard", () => {
   test("app code never imports the loader (runtime content comes from Postgres)", () => {
     // load.ts touches node:fs; a client import would break the build cryptically.
-    // Only tooling may use it: the seed script and test files. Scan all of src/
-    // so a future directory can't bypass the guard.
-    const allowed = new Set([path.join("src", "lib", "db", "seed.ts")]);
+    // Only tooling may use it: the seed script, the heading-font script's glyph
+    // list, and test files. Scan all of src/ so a future directory can't bypass
+    // the guard.
+    const allowed = new Set([
+      path.join("src", "lib", "db", "seed.ts"),
+      path.join("src", "content", "heading-glyphs.ts"),
+    ]);
     const offenders: string[] = [];
     const abs = path.join(process.cwd(), "src");
     for (const rel of fs.readdirSync(abs, { recursive: true }) as string[]) {
@@ -320,7 +324,8 @@ describe("content pipeline guard", () => {
       const file = path.join("src", rel);
       if (allowed.has(file)) continue;
       const text = fs.readFileSync(path.join(abs, rel), "utf8");
-      if (/from\s+["'][^"']*content\/load["']/.test(text)) offenders.push(file);
+      if (/from\s+["'][^"']*(?:content|\.)\/(?:load|heading-glyphs)["']/.test(text))
+        offenders.push(file);
     }
     expect(offenders).toEqual([]);
   });

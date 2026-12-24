@@ -10,7 +10,7 @@ Everything is bilingual by design: learning material is English, scaffolding (tr
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Framework | Next.js 16 (App Router, Turbopack) + React 19                                                                                                                                          |
 | Language  | TypeScript 6, zod 4 for runtime validation                                                                                                                                             |
-| Styling   | Tailwind CSS 4 (`@theme` tokens in `src/app/globals.css`, no config file); the Lexicon design system — see [docs/DESIGN.md](DESIGN.md)                                                 |
+| Styling   | Tailwind CSS 4 (`@theme` tokens in `src/app/globals.css`, no config file); the Daybreak design system — see [docs/DESIGN.md](DESIGN.md)                                                |
 | Database  | Postgres (Neon in prod) via node-postgres + Drizzle ORM — see [ADR 0007](adr/0007-postgres-neon-for-serverless.md)                                                                     |
 | Auth      | better-auth (email/password + optional Google/GitHub OAuth, [ADR 0026](adr/0026-social-signin-google-github.md))                                                                       |
 | AI        | Claude (`@anthropic-ai/sdk`) or Bailian GLM (`openai` SDK, OpenAI-compatible endpoint), server-side only — see [ADR 0011](adr/0011-multi-provider-ai.md)                               |

@@ -184,6 +184,16 @@ describe("Daybreak design guard", () => {
     expect(bad).toEqual([]);
   });
 
+  it("keeps font-serif at medium weight, the only one Chinese headings ship in", () => {
+    // A browser would fake the bold for Chinese text (ADR 0034). The wordmark
+    // and the italic labels are always Latin.
+    const bad = FILES.filter((f) => {
+      const strings = f.text.match(/"[^"\n]*\bfont-serif\b[^"\n]*"/g) ?? [];
+      return strings.some((s) => /\bfont-(?:semibold|bold)\b/.test(s) && !/\bitalic\b/.test(s));
+    }).map((f) => f.file);
+    expect(bad).toEqual([path.join("src", "components", "layout", "Wordmark.tsx")]);
+  });
+
   it("uses bundled fonts so builds do not depend on Google Fonts", () => {
     expect(offenders(/next\/font\/google/)).toEqual([]);
   });

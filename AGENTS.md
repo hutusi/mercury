@@ -17,6 +17,7 @@ bun run db:push            # local schema prototyping only — never CI/CD/Neon
 bun run content:schemas    # regenerate content/.schemas/ after editing src/content/types.ts
 bun run content:audio      # re-render audio (listening/exam scripts + vocab headwords) → Vercel Blob (needs BLOB_READ_WRITE_TOKEN + DASHSCOPE_API_KEY; commit the manifest only)
 bun run content:audio:prune # sweep unreferenced blobs — ONLY after the change deployed and prod was reseeded (old hashes serve prod until then)
+bun run content:fonts      # re-cut the Chinese heading font when heading-glyphs.test.ts fails (offline; commit src/app/fonts/noto-serif-sc/)
 bun run content:book-ingest    # Gutenberg .txt → chapter YAML skeletons (see docs/CONTENT.md)
 bun run content:book-questions # AI-draft book check-ins/quizzes → REVIEW before committing (needs an AI key)
 bun run content:book-audit     # advisory book-scaffolding stats: answer-position spread, length skew, punctuation drift
@@ -71,5 +72,5 @@ UI follows the Daybreak design system (docs/DESIGN.md, ADR 0032), enforced by `s
 - [docs/API.md](docs/API.md) — the v1 HTTP API for native clients: bearer auth flow, error envelope, exam timing model, degradation contract; spec in [docs/api/openapi.yaml](docs/api/openapi.yaml)
 - [docs/CONTENT.md](docs/CONTENT.md) — content model, id conventions, authoring rules per kind, validation, seed workflow
 - [docs/DESIGN.md](docs/DESIGN.md) — the Daybreak design system: palette (dusk blue for progress, coral for mistakes/streak), type, elevation, components, motion, a11y floor
-- [docs/adr/](docs/adr/) — decision records (Bun+Node split, SQLite+Drizzle, SM-2, homegrown i18n, server-issued deadlines, AI degradation, Postgres/Neon for serverless, versioned migrations, YAML content authoring, HTTP API v1 + bearer auth, multi-provider AI, learner model + AI memory, tutor chat, track as goal + content filter, pre-generated listening audio, audio on Vercel Blob, exam + headword audio, membership roles + tiers, social sign-in, transactional email + verification, soft email verification, personal collections unfiltered, premium book tutor chat, idempotent flashcard grades, Daybreak design system, persistent daily route)
+- [docs/adr/](docs/adr/) — decision records (Bun+Node split, SQLite+Drizzle, SM-2, homegrown i18n, server-issued deadlines, AI degradation, Postgres/Neon for serverless, versioned migrations, YAML content authoring, HTTP API v1 + bearer auth, multi-provider AI, learner model + AI memory, tutor chat, track as goal + content filter, pre-generated listening audio, audio on Vercel Blob, exam + headword audio, membership roles + tiers, social sign-in, transactional email + verification, soft email verification, personal collections unfiltered, premium book tutor chat, idempotent flashcard grades, Daybreak design system, persistent daily route, subset Chinese heading font)
 - [CONTRIBUTING.md](CONTRIBUTING.md) — prerequisites, setup, scripts table, testing guide

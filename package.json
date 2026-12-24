@@ -21,6 +21,7 @@
     "content:schemas": "bun scripts/generate-content-schemas.ts && prettier --write content/.schemas",
     "content:audio": "bun scripts/generate-audio.ts && prettier --write content/audio-manifest.json",
     "content:audio:prune": "bun scripts/generate-audio.ts --prune && prettier --write content/audio-manifest.json",
+    "content:fonts": "bun scripts/subset-heading-font.ts && prettier --write src/app/fonts/noto-serif-sc/index.css",
     "content:book-ingest": "bun scripts/ingest-book.ts",
     "content:book-questions": "bun scripts/generate-book-questions.ts && prettier --write content/books",
     "content:book-audit": "bun scripts/audit-book-scaffolding.ts",
@@ -29,7 +30,6 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",
-    "@fontsource/noto-serif-sc": "5.3.2",
     "@vercel/functions": "^3.12.1",
     "better-auth": "1.7.29",
     "class-variance-authority": "^0.7.1",
@@ -49,6 +49,7 @@
   },
   "devDependencies": {
     "@breezystack/lamejs": "^1.2.7",
+    "@fontsource/noto-serif-sc": "5.3.2",
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "4.3.5",
     "@types/bun": "^1.4.5",
@@ -63,6 +64,7 @@
     "prettier": "^3.10.2",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "shadcn": "^4.24.1",
+    "subset-font": "2.10.0",
     "tailwindcss": "4.3.5",
     "tsx": "^4.23.15",
     "typescript": "6.0.3",
