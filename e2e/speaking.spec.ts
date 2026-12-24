@@ -262,6 +262,157 @@ test("speaking: submitting waits for the last words", async ({ page }) => {
   await expect(whole).toBeVisible();
 });
 
+test("speaking: a reload before the last words settle keeps them", async ({ page }) => {
+  await page.addInitScript(() => {
+    class UnsettledRecognition {
+      onresult: ((e: unknown) => void) | null = null;
+      onerror: ((e: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {
+        setTimeout(() => {
+          this.onresult?.({
+            resultIndex: 0,
+            results: [
+              { isFinal: true, 0: { transcript: "My answer is" } },
+              { isFinal: false, 0: { transcript: " to change the date" } },
+            ],
+          });
+        }, 100);
+      }
+      stop() {}
+      abort() {}
+    }
+    (window as unknown as Record<string, unknown>).SpeechRecognition = UnsettledRecognition;
+  });
+
+  await startTake(page);
+  const whole = page.getByText("My answer is to change the date");
+  await expect(whole).toBeVisible();
+  await page.getByRole("button", { name: t.speaking.stop }).click();
+  await expect(page.getByRole("button", { name: t.speaking.submitForFeedback })).toBeDisabled();
+  await page.reload();
+  await expect(whole).toBeVisible();
+  await expect(page.getByRole("button", { name: t.speaking.submitForFeedback })).toBeEnabled();
+});
+
+test("speaking: a stop that arrives after the take has ended changes nothing", async ({ page }) => {
+  await page.addInitScript((spoken) => {
+    class CancellableRecognition {
+      onresult: ((e: unknown) => void) | null = null;
+      onerror: ((e: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {
+        (window as unknown as Record<string, unknown>).cancelRecognition = () => {
+          this.onerror?.({ error: "aborted" });
+          this.onend?.();
+        };
+        setTimeout(() => {
+          this.onresult?.({
+            resultIndex: 0,
+            results: [{ isFinal: true, 0: { transcript: spoken } }],
+          });
+        }, 100);
+      }
+      stop() {}
+      abort() {}
+    }
+    (window as unknown as Record<string, unknown>).SpeechRecognition = CancellableRecognition;
+  }, SPOKEN);
+
+  await startTake(page);
+  await expect(page.getByText(SPOKEN)).toBeVisible();
+  // In one task, so the screen has no chance to swap the button out between
+  // them. The countdown's last tick can land in the same gap.
+  await page.getByRole("button", { name: t.speaking.stop }).evaluate((stop: HTMLElement) => {
+    (window as unknown as { cancelRecognition: () => void }).cancelRecognition();
+    stop.click();
+  });
+  await expect(page.getByText(t.speaking.interrupted)).toBeVisible();
+  await expect(page.getByRole("button", { name: t.speaking.submitForFeedback })).toBeEnabled();
+});
+
+test("speaking: skipping as the preparation runs out starts one recording", async ({ page }) => {
+  await page.addInitScript((skipLabel) => {
+    const counter = window as unknown as { starts: number; prepOver: boolean };
+    counter.starts = 0;
+    class CountingRecognition {
+      onresult = null;
+      onerror = null;
+      onend = null;
+      start() {
+        counter.starts++;
+      }
+      stop() {}
+      abort() {}
+    }
+    (window as unknown as Record<string, unknown>).SpeechRecognition = CountingRecognition;
+    // Once prepOver is set the clock is past the deadline, and the click lands
+    // right after the countdown's last tick, before the screen has changed.
+    const now = Date.now;
+    Date.now = () => now() + (counter.prepOver ? 120_000 : 0);
+    const setIntervalOriginal = window.setInterval;
+    window.setInterval = ((tick: () => void, ms: number) =>
+      setIntervalOriginal(() => {
+        const last = counter.prepOver;
+        tick();
+        if (!last) return;
+        counter.prepOver = false;
+        for (const button of document.querySelectorAll("button")) {
+          if (button.textContent?.trim() === skipLabel) button.click();
+        }
+      }, ms)) as typeof window.setInterval;
+  }, t.speaking.skipPrep);
+
+  await registerAndOnboard(page, "toeic");
+  await page.goto("/speaking/toeic-s-001");
+  await page.getByRole("button", { name: t.speaking.startPrep }).click();
+  await expect(page.getByRole("button", { name: t.speaking.skipPrep })).toBeVisible();
+  await page.evaluate(() => {
+    (window as unknown as { prepOver: boolean }).prepOver = true;
+  });
+  await expect(page.getByRole("button", { name: t.speaking.skipPrep })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { starts: number }).starts)).toBe(1);
+});
+
+test("speaking: a failed submit's error doesn't follow into the next take", async ({ page }) => {
+  await page.addInitScript((spoken) => {
+    class ScriptedRecognition {
+      onresult: ((e: unknown) => void) | null = null;
+      onerror: ((e: { error: string }) => void) | null = null;
+      onend: (() => void) | null = null;
+      start() {
+        setTimeout(() => {
+          this.onresult?.({
+            resultIndex: 0,
+            results: [{ isFinal: true, 0: { transcript: spoken } }],
+          });
+        }, 100);
+      }
+      stop() {
+        setTimeout(() => this.onend?.(), 50);
+      }
+      abort() {}
+    }
+    (window as unknown as Record<string, unknown>).SpeechRecognition = ScriptedRecognition;
+  }, SPOKEN);
+
+  await startTake(page);
+  await expect(page.getByText(SPOKEN)).toBeVisible();
+  await page.getByRole("button", { name: t.speaking.stop }).click();
+  await page.route("**/speaking/**", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await page.getByRole("button", { name: t.speaking.submitForFeedback }).click();
+  await expect(page.getByText(t.common.submitRetry)).toBeVisible();
+
+  await page.getByRole("button", { name: t.speaking.again }).click();
+  await page.getByRole("button", { name: t.speaking.skipPrep }).click();
+  await expect(page.getByText(SPOKEN)).toBeVisible();
+  await page.getByRole("button", { name: t.speaking.stop }).click();
+  await expect(page.getByRole("button", { name: t.speaking.submitForFeedback })).toBeEnabled();
+  await expect(page.getByText(t.common.submitRetry)).toHaveCount(0);
+});
+
 test("speaking: a microphone refused at once ends the take", async ({ page }) => {
   await page.addInitScript(() => {
     class DeniedRecognition {

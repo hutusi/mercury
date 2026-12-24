@@ -93,11 +93,15 @@ export function SpeakingRunner({
     setPhase(next);
   }
 
+  // The finished take as one value, words still settling included: what the
+  // review step shows is what the draft keeps and what gets submitted.
+  const transcript = `${finalText} ${interimText}`.trim();
+
   // An unsubmitted transcript survives a reload (the recording itself can't):
   // the learner lands back on the review step with their answer intact.
   const draftValue = useMemo(
-    () => ({ transcript: phase === "review" ? finalText : "", spokenSeconds }),
-    [phase, finalText, spokenSeconds],
+    () => ({ transcript: phase === "review" ? transcript : "", spokenSeconds }),
+    [phase, transcript, spokenSeconds],
   );
   const draft = useDraft({
     kind: "speaking",
@@ -148,6 +152,7 @@ export function SpeakingRunner({
     setMicError(null);
     setRecognitionDown(false);
     setFinalizing(false);
+    setSubmitError(null);
     if (prepSeconds <= 0) {
       beginRecording();
       return;
@@ -158,6 +163,9 @@ export function SpeakingRunner({
   }
 
   function beginRecording() {
+    // The countdown and the skip button can both get here for one preparation;
+    // a second recognizer would leave the first one's microphone on.
+    if (phaseRef.current === "recording") return;
     submissionRequestRef.current = null;
     draft.clear();
     setFinalText("");
@@ -206,6 +214,9 @@ export function SpeakingRunner({
   }
 
   function stopRecording() {
+    // The take can end by itself just before the countdown or a click gets
+    // here. No onEnd would follow, and submitting would wait for it forever.
+    if (phaseRef.current !== "recording") return;
     // Straight to review even if nothing was heard yet: the last words often
     // arrive just after stop(). Submitting waits for them (onEnd).
     setFinalizing(true);
@@ -218,7 +229,7 @@ export function SpeakingRunner({
     startTransition(async () => {
       try {
         const durationSeconds = Math.min(spokenSeconds || speakSeconds, 600);
-        const fingerprint = JSON.stringify({ promptId, transcript: finalText, durationSeconds });
+        const fingerprint = JSON.stringify({ promptId, transcript, durationSeconds });
         const request = requestIdForInput(submissionRequestRef.current, fingerprint);
         submissionRequestRef.current = request;
         // A resubmit while the first call is still grading waits for that
@@ -228,7 +239,7 @@ export function SpeakingRunner({
             submitSpeaking({
               requestId: request.requestId,
               promptId,
-              transcript: finalText,
+              transcript,
               durationSeconds,
             }),
           (x) => !x.ok,
@@ -417,7 +428,7 @@ export function SpeakingRunner({
 
       {phase === "review" ? (
         <div className="flex flex-col gap-4">
-          <TranscriptCard text={`${finalText} ${interimText}`.trim()} seconds={spokenSeconds} />
+          <TranscriptCard text={transcript} seconds={spokenSeconds} />
           <div className="flex gap-2.5">
             <Button onClick={beginPrep} disabled={pending} variant="outline" className="flex-1">
               <RotateCcw aria-hidden />
@@ -425,7 +436,7 @@ export function SpeakingRunner({
             </Button>
             <Button
               onClick={submit}
-              disabled={pending || finalizing || finalText.trim().length < 10}
+              disabled={pending || finalizing || transcript.length < 10}
               className="flex-1"
             >
               {pending ? t.speaking.submitting : t.speaking.submitForFeedback}
