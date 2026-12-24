@@ -71,3 +71,53 @@ test("mini-TOEIC: both sections, submit, score report", async ({ page }) => {
   await page.goto("/exams");
   await expect(page.getByText(new RegExp("TOEIC \\d+")).first()).toBeVisible();
 });
+
+test("exam audio on browser voices: pausing doesn't use up the only play", async ({ page }) => {
+  await page.route("**/audio/exams/**", (route) => route.abort());
+  // Browser speech that records what it was asked to say and never finishes
+  // a line, so each pause lands mid-line.
+  await page.addInitScript(() => {
+    const spoken: string[] = [];
+    const w = window as unknown as Record<string, unknown>;
+    w.__spoken = spoken;
+    w.SpeechSynthesisUtterance = class {
+      constructor(public text: string) {}
+    };
+    Object.defineProperty(window, "speechSynthesis", {
+      value: {
+        getVoices: () => [{ name: "Test", lang: "en-US", default: true }],
+        speak: (u: { text: string }) => spoken.push(u.text),
+        cancel: () => {},
+        addEventListener: () => {},
+      },
+    });
+  });
+  const spoken = () =>
+    page.evaluate(() => (window as unknown as { __spoken: string[] }).__spoken.slice());
+
+  await registerAndOnboard(page, "toeic");
+  await page.goto("/exams/exam-toeic-mini");
+  await page.getByRole("button", { name: t.exams.startExam }).click();
+  await page.waitForURL("**/exams/exam-toeic-mini/take");
+
+  const lines = firstScriptGroup!.script!.map((line) => line.text);
+  if (expectedExamAudio) {
+    await expect(page.getByText(t.listening.usingBrowserTts).first()).toBeVisible();
+  }
+  // The section has several players; this is the first one's play/pause button.
+  const toggle = page
+    .getByRole("button", { name: new RegExp(`^(${t.listening.play}|${t.listening.pause})$`) })
+    .first();
+
+  await toggle.click();
+  await expect.poll(spoken).toEqual([lines[0]]);
+  await toggle.click();
+  await expect(page.getByText(t.listening.resume, { exact: true })).toBeVisible();
+
+  // Resuming repeats the interrupted line, once.
+  await toggle.click();
+  await expect.poll(spoken).toEqual([lines[0], lines[0]]);
+  await toggle.click();
+  await toggle.click();
+  await expect.poll(spoken).toEqual([lines[0], lines[0], lines[1]]);
+});

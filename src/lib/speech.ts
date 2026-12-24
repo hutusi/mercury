@@ -84,7 +84,8 @@ export function pickEnglishVoices(voices: SpeechSynthesisVoice[]): SpeechSynthes
 }
 
 export interface ScriptSpeaker {
-  play(): void;
+  /** Speak from the given line (default: the start). */
+  play(fromLine?: number): void;
   stop(): void;
   readonly playing: boolean;
 }
@@ -141,13 +142,13 @@ export function createScriptSpeaker(
     get playing() {
       return playing;
     },
-    play() {
+    play(fromLine = 0) {
       if (!ttsSupported() || playing) return;
       cancelled = false;
       playing = true;
       window.speechSynthesis.cancel();
       void assignVoices().then(() => {
-        if (!cancelled) speakLine(0);
+        if (!cancelled) speakLine(fromLine);
       });
     },
     stop() {

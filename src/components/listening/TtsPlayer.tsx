@@ -40,6 +40,10 @@ export function TtsPlayer({
   // promise AND the element's onError) — a ref, not state, so the second
   // entry bails even before the re-render lands.
   const degradedRef = useRef(false);
+  // Browser speech: the line a paused script resumes at, and the last line a
+  // pause has already repeated (see pauseTts).
+  const pausedLineRef = useRef<number | null>(null);
+  const repeatedLineRef = useRef(-1);
 
   const audioMode = Boolean(audioUrl) && !audioFailed;
 
@@ -136,7 +140,9 @@ export function TtsPlayer({
   }
 
   function playTts() {
-    if (maxPlays !== undefined && playCount >= maxPlays) return;
+    const resumeAt = pausedLineRef.current;
+    if (resumeAt === null && maxPlays !== undefined && playCount >= maxPlays) return;
+    pausedLineRef.current = null;
     speakerRef.current?.stop();
     const speaker = createScriptSpeaker(script, {
       onLineChange: setLineIndex,
@@ -147,19 +153,44 @@ export function TtsPlayer({
     });
     speakerRef.current = speaker;
     setPlaying(true);
-    setPlayCount((n) => n + 1);
-    speaker.play();
+    setResumable(false);
+    if (resumeAt === null) {
+      repeatedLineRef.current = -1;
+      setPlayCount((n) => n + 1);
+    }
+    speaker.play(resumeAt ?? 0);
   }
 
-  function stopTts() {
+  /**
+   * Browser speech can't reliably pause mid-utterance, so a pause stops it and
+   * resuming repeats the current line. With limited plays a line repeats only
+   * once — the next pause on it moves on — or pausing over and over would
+   * replay single-play audio one line at a time.
+   */
+  function pauseTts() {
     speakerRef.current?.stop();
     setPlaying(false);
-    setLineIndex(-1);
+    if (lineIndex < 0) {
+      // Voices were still loading: nothing was heard, so nothing was spent.
+      setPlayCount((n) => Math.max(0, n - 1));
+      return;
+    }
+    let resumeAt = lineIndex;
+    if (maxPlays !== undefined) {
+      if (repeatedLineRef.current === lineIndex) resumeAt += 1;
+      repeatedLineRef.current = lineIndex;
+    }
+    if (resumeAt >= script.length) {
+      setLineIndex(-1);
+      return;
+    }
+    pausedLineRef.current = resumeAt;
+    setResumable(true);
   }
 
   const progress = audioMode
     ? audioProgress
-    : playing && lineIndex >= 0
+    : lineIndex >= 0
       ? ((lineIndex + 1) / script.length) * 100
       : 0;
   const exhausted = !playing && !resumable && maxPlays !== undefined && playCount >= maxPlays;
@@ -191,7 +222,7 @@ export function TtsPlayer({
       )}
       <div className="flex items-center gap-4">
         <button
-          onClick={playing ? (audioMode ? pauseAudio : stopTts) : audioMode ? playAudio : playTts}
+          onClick={playing ? (audioMode ? pauseAudio : pauseTts) : audioMode ? playAudio : playTts}
           disabled={exhausted}
           className={cn(
             "flex size-14 shrink-0 items-center justify-center rounded-full outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
