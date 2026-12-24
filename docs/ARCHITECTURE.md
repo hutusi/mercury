@@ -86,6 +86,8 @@ Read models aggregate in Postgres rather than loading unbounded history into the
 3. **`requireUser()` in every server action** (`src/lib/auth/session.ts`) — layouts do not protect server actions, so each action re-verifies the session and takes the user id from it, never from client input.
 4. **`requireUserApi()`/`requireOnboardedApi()` in every `/api/v1` route** (`src/lib/api/auth.ts`) — same authoritative lookup, but returning 401/403 JSON envelopes instead of redirecting. Native clients authenticate with `Authorization: Bearer` via the better-auth `bearer` plugin (see [docs/API.md](API.md) and [ADR 0010](adr/0010-http-api-v1-bearer-auth.md)).
 
+Sign-in, sign-up and the email endpoints are rate limited by better-auth (3 attempts per 10 seconds per IP for passwords, 3 per minute for emails). The counters live in the `rate_limit` table rather than the default in-process map, so every server instance shares one count; better-auth prunes expired rows itself. Server-side `auth.api.getSession()` calls are not counted and write nothing.
+
 Plugin order matters: `bearer()` comes before `nextCookies()`, and `nextCookies()` must stay **last** so server actions can set cookies.
 
 Social sign-in ([ADR 0026](adr/0026-social-signin-google-github.md)): Google/GitHub OAuth registers only when a provider's `*_CLIENT_ID`/`*_CLIENT_SECRET` env vars are both set (`src/lib/auth/social-providers.ts` feeds both the server config and the login/register buttons — keyless environments show no trace of the feature).

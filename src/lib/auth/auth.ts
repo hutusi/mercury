@@ -116,13 +116,20 @@ export const auth = betterAuth({
         },
       }
     : {}),
-  // E2E tests register users rapid-fire and would trip better-auth's
-  // production rate limiter; only scripts/e2e-server.sh sets this flag.
-  // The localhost check is the backstop: even if the env var leaks into a
-  // real deployment, rate limiting stays on for non-local origins.
-  ...(process.env.MERCURY_DISABLE_RATE_LIMIT === "1" && baseURL.startsWith("http://localhost")
-    ? { rateLimit: { enabled: false } }
-    : {}),
+  // The default store is a Map in the server process. Vercel runs several
+  // instances and replaces them often, so each one counted sign-in attempts
+  // on its own; a table gives them one count. Only HTTP calls to /api/auth
+  // are counted, never our server-side auth.api.getSession lookups.
+  rateLimit: {
+    storage: "database" as const,
+    // E2E tests register users rapid-fire and would trip the limiter; only
+    // playwright.config.ts sets this flag. The localhost check is the
+    // backstop: even if the env var leaks into a real deployment, rate
+    // limiting stays on for non-local origins.
+    ...(process.env.MERCURY_DISABLE_RATE_LIMIT === "1" && baseURL.startsWith("http://localhost")
+      ? { enabled: false }
+      : {}),
+  },
   // Native clients can't silently re-login, so give sessions a 30-day cap;
   // getSession slides the expiry at most once a day. Applies to web cookies too.
   session: {
