@@ -5,7 +5,12 @@ import { SectionLabel } from "@/components/typography/SectionLabel";
 import { Stat } from "@/components/typography/Stat";
 import { Button } from "@/components/ui/button";
 import { getDict } from "@/lib/i18n";
-import { getVocabOverview, MAX_DUE_PER_SESSION, MAX_NEW_PER_SESSION } from "@/lib/queries/vocab";
+import {
+  getVocabCounts,
+  getVocabWordList,
+  MAX_DUE_PER_SESSION,
+  MAX_NEW_PER_SESSION,
+} from "@/lib/queries/vocab";
 import { requireOnboarded } from "@/lib/settings";
 
 export default async function VocabularyPage() {
@@ -13,10 +18,10 @@ export default async function VocabularyPage() {
 
   // Personal collection — never track-filtered (ADR 0029): the overview counts
   // and word list cover everything the learner has touched, on every track.
-  const { words, startedIds, dueCount, freshCount, learnedCount } = await getVocabOverview(
-    user.id,
-    null,
-  );
+  const [{ words, startedIds }, { dueCount, freshCount, learnedCount }] = await Promise.all([
+    getVocabWordList(user.id),
+    getVocabCounts(user.id),
+  ]);
 
   // The Study badge predicts the session size, so it caps at what one
   // session actually loads (due cards spill into the next session).
@@ -84,7 +89,14 @@ export default async function VocabularyPage() {
       </div>
 
       {sortedTopics.map(([topic, topicWords]) => (
-        <section key={topic} className="flex flex-col gap-3">
+        // Hundreds of rows: the browser skips layout and paint for topics off
+        // screen. The size is an estimate (header + rows) until one is shown,
+        // so the scrollbar stays honest; find-in-page still reaches the text.
+        <section
+          key={topic}
+          className="flex flex-col gap-3 [content-visibility:auto]"
+          style={{ containIntrinsicSize: `auto ${36 + topicWords.length * 49}px` }}
+        >
           <SectionLabel as="h2" note={topicWords.length}>
             {topic}
           </SectionLabel>
