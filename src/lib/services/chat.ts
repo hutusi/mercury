@@ -1,6 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { activeAiModel, AiUnavailableError, getTutorReply, isAiEnabled } from "../ai/client";
+import { activeAiModel, aiUnconfiguredError, getTutorReply, isAiEnabled } from "../ai/client";
 import { buildChatWindow, chatClaimIsFresh } from "../chat-core";
 import { db } from "../db";
 import { chatMessages, chatStates } from "../db/schema";
@@ -101,7 +101,7 @@ async function clearChatClaim(userId: string, claimId: string): Promise<void> {
 export async function sendChatMessageForUser(userId: string, input: unknown): Promise<ChatReply> {
   const { content } = SendChatMessageSchema.parse(input);
   if (!isAiEnabled()) {
-    throw new AiUnavailableError("No AI provider is configured");
+    throw aiUnconfiguredError();
   }
 
   const day = await getCalendarDayForUser(userId);

@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import { AI_ATTEMPT_TIMEOUT_MS, AI_MAX_RETRIES } from "./budget";
-import { AiUnavailableError } from "./errors";
+import { AiUnavailableError, requestFailureReason } from "./errors";
 
 /**
  * Anthropic transport: structured output enforced server-side via
@@ -39,17 +39,22 @@ export async function anthropicStructuredFeedback<Schema extends z.ZodType>(req:
       { signal: req.signal },
     );
   } catch (error) {
-    throw new AiUnavailableError("Claude API request failed", { cause: error });
+    throw new AiUnavailableError("Claude API request failed", {
+      reason: requestFailureReason(error, Anthropic),
+      cause: error,
+    });
   }
 
   if (response.stop_reason === "refusal") {
-    throw new AiUnavailableError("Model refused the request");
+    throw new AiUnavailableError("Model refused the request", { reason: "refusal" });
   }
   if (response.stop_reason === "max_tokens") {
-    throw new AiUnavailableError("Response truncated at max_tokens");
+    throw new AiUnavailableError("Response truncated at max_tokens", { reason: "truncated" });
   }
   if (!response.parsed_output) {
-    throw new AiUnavailableError("Model output did not match the schema");
+    throw new AiUnavailableError("Model output did not match the schema", {
+      reason: "schema_mismatch",
+    });
   }
   return response.parsed_output;
 }
@@ -75,11 +80,14 @@ export async function anthropicPlainText(req: {
       { signal: req.signal },
     );
   } catch (error) {
-    throw new AiUnavailableError("Claude API request failed", { cause: error });
+    throw new AiUnavailableError("Claude API request failed", {
+      reason: requestFailureReason(error, Anthropic),
+      cause: error,
+    });
   }
 
   if (response.stop_reason === "refusal") {
-    throw new AiUnavailableError("Model refused the request");
+    throw new AiUnavailableError("Model refused the request", { reason: "refusal" });
   }
   // max_tokens truncation is tolerated here: a clipped chat reply beats a 503.
   const text = response.content
@@ -87,6 +95,6 @@ export async function anthropicPlainText(req: {
     .map((block) => block.text)
     .join("")
     .trim();
-  if (!text) throw new AiUnavailableError("Model returned no text");
+  if (!text) throw new AiUnavailableError("Model returned no text", { reason: "empty_reply" });
   return text;
 }
