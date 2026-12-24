@@ -9,6 +9,7 @@ import { Callout } from "@/components/ui/callout";
 import { sendTutorMessage } from "@/lib/actions/chat";
 import { restoreUnsent } from "@/lib/drafts";
 import { useT } from "@/lib/i18n/LocaleProvider";
+import { isSubmitEnter } from "@/lib/submit-key";
 import { cn } from "@/lib/utils";
 
 export interface ChatMessageVM {
@@ -239,9 +240,7 @@ export function TutorChat({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
-              // Enter sends; Shift+Enter breaks the line. Never mid-IME:
-              // Enter also commits a pinyin composition.
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              if (isSubmitEnter(e)) {
                 e.preventDefault();
                 send(input);
               }

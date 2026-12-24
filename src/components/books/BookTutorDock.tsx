@@ -10,6 +10,7 @@ import { sendBookChatMessage } from "@/lib/actions/book-chat";
 import { mapSendErrorToPanelState } from "@/lib/book-chat-core";
 import { restoreUnsent } from "@/lib/drafts";
 import { useT } from "@/lib/i18n/LocaleProvider";
+import { isSubmitEnter } from "@/lib/submit-key";
 import { cn } from "@/lib/utils";
 
 export interface BookChatMessageVM {
@@ -289,8 +290,7 @@ export function BookTutorDock({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
-                  // Enter sends, Shift+Enter breaks the line — never mid-IME.
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  if (isSubmitEnter(e)) {
                     e.preventDefault();
                     send();
                   }
