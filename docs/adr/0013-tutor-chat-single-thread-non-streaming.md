@@ -21,3 +21,7 @@ The AI-tutor repositioning ([ADR 0012](0012-learner-model-and-ai-memory.md)) inc
 - The cap makes tutor cost per user per day boundable: ≤ limit × (context window + 1024 output tokens).
 - One provider call can be in flight per learner. This deliberately trades same-user parallelism for deterministic context, message ordering, and exact cost accounting.
 - A single thread means no per-topic organization; the coach memo (ADR 0012), not the chat log, is the durable memory across features.
+
+## Update (2026-12): output cap on the Claude path
+
+The Claude transport now sends `max_tokens: 4096` with `output_config.effort: "low"`. On Claude models that think by default the cap covers thinking and the reply together, so 1024 could clip a reply or leave no text at all (a 503). Low effort keeps the latency argument in (4) intact, and the prompt still asks for 2–6 sentences. The Bailian transport stays at 1024 because it runs with thinking off. The cost bound above becomes limit × (context window + 4096 output tokens) on Claude; the same applies to the book tutor ([ADR 0030](0030-book-tutor-chat-premium-gated.md)).

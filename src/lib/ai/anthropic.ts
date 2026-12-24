@@ -59,21 +59,35 @@ export async function anthropicStructuredFeedback<Schema extends z.ZodType>(req:
   return response.parsed_output;
 }
 
+/**
+ * Room for thinking plus the reply: `max_tokens` covers both, and Claude
+ * thinks by default. The prompt asks for 2–6 sentences, so this is a ceiling
+ * against a clipped or empty reply, not a target.
+ */
+const CHAT_MAX_TOKENS = 4096;
+
 /** Plain-text multi-turn chat for the tutor (no structured output). */
-export async function anthropicPlainText(req: {
-  model: string;
-  system: string;
-  messages: { role: "user" | "assistant"; content: string }[];
-  /** Overall deadline for the call, retries included. */
-  signal: AbortSignal;
-}): Promise<string> {
+export async function anthropicPlainText(
+  req: {
+    model: string;
+    system: string;
+    messages: { role: "user" | "assistant"; content: string }[];
+    /** Overall deadline for the call, retries included. */
+    signal: AbortSignal;
+  },
+  clientOverride?: Anthropic,
+): Promise<string> {
+  const api = clientOverride ?? getClient();
   let response;
   try {
     // Sonnet 5: no temperature/top_p/top_k; adaptive thinking is the default.
-    response = await getClient().messages.create(
+    // Low effort, because a short coaching reply gains little from long
+    // thinking and the learner is watching a typing indicator.
+    response = await api.messages.create(
       {
         model: req.model,
-        max_tokens: 1024,
+        max_tokens: CHAT_MAX_TOKENS,
+        output_config: { effort: "low" },
         system: req.system,
         messages: req.messages,
       },
