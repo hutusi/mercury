@@ -199,6 +199,15 @@
   --shc: 0.06 0.01 262;
 }
 
+/* Serif italics have their own, un-preloaded font family (see the root
+   layout). Two classes outrank .font-serif, so `italic` must sit on the same
+   element as `font-serif`; design-guard.test.ts checks that it does. */
+@layer utilities {
+  .font-serif.italic {
+    font-family: var(--font-newsreader-italic), var(--font-serif);
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

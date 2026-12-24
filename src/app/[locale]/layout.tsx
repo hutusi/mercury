@@ -22,22 +22,24 @@ const plexSans = localFont({
   display: "swap",
   variable: "--font-plex-sans",
 });
-// Headings, headwords, and passages; italics carry IPA transcriptions.
+// Headings, headwords, and passages.
 const newsreader = localFont({
-  src: [
-    {
-      path: "../fonts/newsreader-latin-variable-normal.woff2",
-      weight: "200 800",
-      style: "normal",
-    },
-    {
-      path: "../fonts/newsreader-latin-variable-italic.woff2",
-      weight: "200 800",
-      style: "italic",
-    },
-  ],
+  src: "../fonts/newsreader-latin-variable-normal.woff2",
+  weight: "200 800",
+  style: "normal",
   display: "swap",
   variable: "--font-newsreader",
+});
+// Italics carry IPA transcriptions and a few small labels. A family preloads
+// all of its files or none, so the 147 KB italic is its own: fetched only when
+// a page shows some, through the .font-serif.italic rule in globals.css.
+const newsreaderItalic = localFont({
+  src: "../fonts/newsreader-latin-variable-italic.woff2",
+  weight: "200 800",
+  style: "italic",
+  display: "swap",
+  preload: false,
+  variable: "--font-newsreader-italic",
 });
 
 export function generateStaticParams() {
@@ -99,7 +101,7 @@ export default async function RootLayout({
     // before hydration.
     <html
       lang={htmlLang(locale)}
-      className={`${plexSans.variable} ${newsreader.variable}`}
+      className={`${plexSans.variable} ${newsreader.variable} ${newsreaderItalic.variable}`}
       suppressHydrationWarning
     >
       <body>

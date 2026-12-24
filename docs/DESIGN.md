@@ -34,7 +34,7 @@ Correct/wrong always carries an icon or shape (check / x, strikethrough) in addi
 | **Newsreader**            | `font-serif`      | page titles, headwords, passages, stats; _italic_ for IPA  |
 | **Noto Serif SC** 500/600 | (in `font-serif`) | Chinese headings, identical on every OS                    |
 
-Latin faces are bundled under `src/app/fonts/` (`next/font/local`); Noto Serif SC comes from `@fontsource/noto-serif-sc` as unicode-range slices, so a page downloads only the glyph slices it uses. Chinese body text deliberately uses the platform sans (PingFang / YaHei / Noto Sans CJK). No uppercase tracked labels and no monospace labels: section labels are 15px semibold sans; buttons wrap and grids reflow so longer English strings never break a layout.
+Latin faces are bundled under `src/app/fonts/` (`next/font/local`). Newsreader Italic is a separate family that is not preloaded (147 KB for small labels), applied where `italic` and `font-serif` sit on the same element, so always write them together. Noto Serif SC comes from `@fontsource/noto-serif-sc` as unicode-range slices, so a page downloads only the glyph slices it uses. Chinese body text deliberately uses the platform sans (PingFang / YaHei / Noto Sans CJK). No uppercase tracked labels and no monospace labels: section labels are 15px semibold sans; buttons wrap and grids reflow so longer English strings never break a layout.
 
 Long-form learner prose — reading passages, book chapters, exam passages — is `PassageText` (Newsreader ~19px, relaxed leading).
 

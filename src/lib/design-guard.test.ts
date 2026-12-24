@@ -171,6 +171,19 @@ describe("Daybreak design guard", () => {
     expect(offenders(EMOJI)).toEqual([]);
   });
 
+  it("sets italic only together with font-serif", () => {
+    // The italic face is a separate font family, reached by the
+    // .font-serif.italic rule in globals.css. `italic` on its own would get a
+    // slanted fake instead, and nothing else would notice.
+    const bad = FILES.filter((f) => {
+      const classAttrs = f.text.match(/className=(?:"[^"]*"|\{[^}]*\})/g) ?? [];
+      return classAttrs.some(
+        (attr) => /(?<![\w-])italic\b/.test(attr) && !/\bfont-serif\b/.test(attr),
+      );
+    }).map((f) => f.file);
+    expect(bad).toEqual([]);
+  });
+
   it("uses bundled fonts so builds do not depend on Google Fonts", () => {
     expect(offenders(/next\/font\/google/)).toEqual([]);
   });
