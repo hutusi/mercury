@@ -11,7 +11,7 @@ export default async function ExamIntroPage({ params }: { params: Promise<{ exam
   const [user, { examId }, t] = await Promise.all([requireUser(), params, getDict()]);
   const data = await getExamIntro(user.id, examId);
   if (!data) notFound();
-  const { exam, inProgress } = data;
+  const { exam, inProgressAttemptId } = data;
 
   const rules = [t.exams.rule1, t.exams.rule2, t.exams.rule3];
   const minutes = Math.round(exam.sections.reduce((s, x) => s + x.durationSeconds, 0) / 60);
@@ -44,7 +44,6 @@ export default async function ExamIntroPage({ params }: { params: Promise<{ exam
         </h2>
         <ol className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {exam.sections.map((section, i) => {
-            const count = section.groups.reduce((n, g) => n + g.questions.length, 0);
             const Icon = section.kind === "listening" ? Headphones : BookOpenText;
             return (
               <li key={section.id} className="flex items-center gap-3.5 px-5 py-4">
@@ -66,8 +65,8 @@ export default async function ExamIntroPage({ params }: { params: Promise<{ exam
                   </p>
                 </div>
                 <span className="shrink-0 text-[0.8125rem] text-muted-foreground tabular-nums">
-                  {count} {t.common.questions} · {Math.round(section.durationSeconds / 60)}{" "}
-                  {t.common.minutes}
+                  {section.questionCount} {t.common.questions} ·{" "}
+                  {Math.round(section.durationSeconds / 60)} {t.common.minutes}
                 </span>
               </li>
             );
@@ -89,7 +88,7 @@ export default async function ExamIntroPage({ params }: { params: Promise<{ exam
         </ol>
       </section>
 
-      <StartExamButton examId={exam.id} inProgressAttemptId={inProgress?.id ?? null} />
+      <StartExamButton examId={exam.id} inProgressAttemptId={inProgressAttemptId} />
     </div>
   );
 }

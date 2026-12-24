@@ -4,6 +4,7 @@ import { FlowHeader } from "@/components/flow/FlowHeader";
 import { getFlowContext } from "@/lib/queries/plan";
 import { notFound } from "next/navigation";
 import { AnswerReview } from "@/components/exam/AnswerReview";
+import { reviewSections } from "@/lib/exam-utils";
 import { CrossPromoCard } from "@/components/dashboard/CrossPromoCard";
 import { NextStopButton } from "@/components/flow/NextStopButton";
 import { Button } from "@/components/ui/button";
@@ -25,14 +26,14 @@ export default async function ExamReportPage({
 
   const data = await getAttemptWithExam(user.id, attemptId);
   if (!data) notFound();
-  const { attempt, exam } = data;
+  const { attempt, examTitleZh } = data;
   if (attempt.status === "in_progress") return localeRedirect(`/exams/${attempt.examId}/take`);
   if (attempt.status === "abandoned") return localeRedirect(`/exams/${attempt.examId}`);
 
   const flow = await getFlowContext(user.id, timeZone, "mock_exam", attempt.examId);
   const estimate = attempt.estimate;
   const sectionScores = attempt.sectionScores ?? [];
-  const sectionTitleById = new Map(exam.sections.map((s) => [s.id, s.titleZh]));
+  const sectionTitleById = new Map(attempt.sectionsSnapshot.map((s) => [s.id, s.titleZh]));
 
   const wrongCount = sectionScores.reduce((n, s) => n + (s.max - s.raw), 0);
 
@@ -40,7 +41,7 @@ export default async function ExamReportPage({
     <>
       <FlowHeader context={flow} hubHref="/exams" />
       <FlowBody>
-        <p className="text-[0.8125rem] text-muted-foreground">{exam.titleZh}</p>
+        <p className="text-[0.8125rem] text-muted-foreground">{examTitleZh}</p>
         <h1 className="mt-2 font-serif text-[1.75rem] leading-tight font-medium sm:text-4xl">
           {t.exams.reportTitle}
         </h1>
@@ -108,7 +109,10 @@ export default async function ExamReportPage({
         </section>
 
         <div className="mt-10">
-          <AnswerReview sections={exam.sections} answers={attempt.answers} />
+          <AnswerReview
+            sections={reviewSections(attempt.sectionsSnapshot)}
+            answers={attempt.answers}
+          />
         </div>
 
         {/* The attempt just wrote its wrong answers into the notebook — the
