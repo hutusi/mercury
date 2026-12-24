@@ -1,6 +1,8 @@
 import { describe, expect, spyOn, test } from "bun:test";
+import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import { z } from "zod";
+import { anthropicPlainText } from "./anthropic";
 import { bailianStructuredFeedback } from "./bailian";
 import { AiUnavailableError, aiUnconfiguredError } from "./errors";
 import { describeAiFailure, logAiFailure } from "./failure-log";
@@ -85,6 +87,32 @@ describe("describeAiFailure", () => {
       code: "invalid_api_key",
       requestId: "req-123",
     });
+  });
+
+  test("a Claude error reports its specific code, or else its type", async () => {
+    const claudeError = async (error: Record<string, unknown>) => {
+      const api = new Anthropic({
+        apiKey: "test-key",
+        maxRetries: 0,
+        fetch: async () => Response.json({ type: "error", error }, { status: 400 }),
+      });
+      const req = {
+        model: "claude-sonnet-5",
+        system: "You are a coach.",
+        messages: [{ role: "user" as const, content: LEARNER_TEXT }],
+        signal: AbortSignal.timeout(5_000),
+      };
+      return anthropicPlainText(req, api).catch((e: unknown) => describeAiFailure(e, CALL));
+    };
+    const type = "invalid_request_error";
+    expect(
+      await claudeError({
+        type,
+        message: "Spend limit reached",
+        details: { error_code: "enforced_spend_limit_reached" },
+      }),
+    ).toMatchObject({ reason: "http_error", status: 400, code: "enforced_spend_limit_reached" });
+    expect(await claudeError({ type, message: "Bad request" })).toMatchObject({ code: type });
   });
 
   test("tells one slow attempt from the whole budget running out", async () => {

@@ -49,7 +49,12 @@ export function describeAiFailure(
   for (let depth = 0; link !== undefined && depth < 5; depth++) {
     const status = field(link, "status");
     if (fields.status === undefined && typeof status === "number") fields.status = status;
-    fields.code ??= asCode(field(link, "code")) ?? asCode(field(link, "type"));
+    // The Anthropic SDK has no `code`: its specific one is `errorCode`, and
+    // `type` is only the broad class.
+    fields.code ??=
+      asCode(field(link, "code")) ??
+      asCode(field(link, "errorCode")) ??
+      asCode(field(link, "type"));
     fields.requestId ??= asCode(field(link, "requestID"));
     link = field(link, "cause");
   }
